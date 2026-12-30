@@ -1,0 +1,17 @@
+{
+ "name": "Dachbòd by Batisè",
+ "short_name": "Dachbòd",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#000000",
+ "icons": [
+  {
+   "src": "./icon.jpg",
+   "sizes": "512x512",
+   "type": "image/jpeg"
+  }
+ ]
+}

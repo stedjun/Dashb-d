@@ -1,0 +1,2703 @@
+<!DOCTYPE html>
+<html lang="ht">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dachbòd by Batisè</title>
+  <meta name="application-name" content="Dachbòd by Batisè" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Dachbòd by Batisè" />
+  <meta name="theme-color" content="#1c1c1c" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/jpeg" href="./icon.jpg" />
+  <link rel="apple-touch-icon" href="./icon.jpg" />
+  <style>
+    :root {
+      --bg: #1c1c1c;
+      --surface: #252525;
+      --surface-2: #2e2e2e;
+      --text: #eae8e3;
+      --muted: #9a9790;
+      --line: #3a3a3a;
+      --accent: #e5e2dc;
+      --accent-ink: #1a1a1a;
+      --ok: #8fb397;
+      --warn: #c9b07a;
+      --err: #c9837b;
+      --radius: 2px;
+      color-scheme: dark;
+    }
+
+    /* Compact MUJI dark-gray picker */
+    .picker { position: relative; }
+    .picker-btn {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+      background: var(--bg); color: var(--text); font-size: 0.86rem; text-align: left;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; cursor: pointer;
+    }
+    .picker-btn:focus { outline: none; border-color: var(--accent); }
+    .picker-menu {
+      display: none; position: fixed; left: 10px; right: 10px; bottom: 10px; max-height: 56vh;
+      overflow-y: auto; z-index: 60; background: var(--surface); border: 1px solid var(--line);
+    }
+    @media (min-width: 640px) {
+      .picker-menu { position: absolute; left: 0; right: 0; bottom: auto; top: calc(100% + 4px); max-height: 300px; }
+    }
+    .picker.open .picker-menu { display: block; }
+    .picker-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.55);
+    }
+    .picker.open .picker-backdrop { display: block; }
+    @media (min-width: 640px) { .picker.open .picker-backdrop { display: none; } }
+    .picker-group {
+      padding: 6px 10px; font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); background: var(--bg); border-bottom: 1px solid var(--line);
+      position: sticky; top: 0; z-index: 2;
+    }
+    .picker-opt {
+      width: 100%; padding: 9px 10px; background: transparent; border: 0;
+      border-bottom: 1px solid var(--line); color: var(--text); font-size: 0.84rem;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      text-align: left; cursor: pointer; position: relative; z-index: 1;
+    }
+    .picker-opt:last-child { border-bottom: 0; }
+    .picker-opt:hover:not(:disabled) { background: var(--surface-2); }
+    .picker-opt.selected { background: var(--surface-2); color: var(--ok); }
+    .picker-opt:disabled { opacity: 0.35; cursor: not-allowed; }
+    .picker-meta { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 28px;
+      font-size: 13px;
+      line-height: 1.4;
+      letter-spacing: 0.01em;
+    }
+
+    /* Huge one-time install modal */
+    .install-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(18, 18, 18, 0.94);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .install-modal.show { display: flex; }
+    .install-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 36px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 18px;
+    }
+    .install-card img {
+      width: 112px;
+      height: 112px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+      background: #fff;
+    }
+    .install-card h2 { font-size: 1.6rem; font-weight: 500; letter-spacing: 0.04em; }
+    .install-card p { font-size: 0.95rem; color: var(--muted); max-width: 300px; }
+    .install-actions { width: 100%; display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+    .install-primary {
+      width: 100%; padding: 15px 20px; background: var(--accent); color: var(--accent-ink);
+      border: 1px solid var(--accent); font-size: 1rem; font-weight: 600;
+      letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+    }
+    .install-skip {
+      width: 100%; padding: 10px 16px; background: transparent; color: var(--muted);
+      border: 1px solid var(--line); font-size: 0.8rem; letter-spacing: 0.03em; cursor: pointer;
+    }
+
+    /* Login Gate */
+    .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .auth-card {
+      width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--line);
+      padding: 26px 22px; display: flex; flex-direction: column; gap: 14px;
+    }
+    .auth-brand {
+      display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+    }
+    .auth-brand img { width: 44px; height: 44px; object-fit: cover; border: 1px solid var(--line); background: #fff; }
+    .auth-card h1 { font-size: 1.05rem; font-weight: 500; letter-spacing: 0.04em; }
+    .auth-card p { font-size: 0.78rem; color: var(--muted); }
+    .auth-err { color: var(--err); font-size: 0.78rem; min-height: 1em; }
+
+    /* Header */
+    header {
+      background: var(--surface); border-bottom: 1px solid var(--line);
+      padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+      position: sticky; top: 0; z-index: 10; gap: 8px; flex-wrap: wrap;
+    }
+    .brand-row { display: flex; align-items: center; gap: 10px; }
+    .brand-row img { width: 26px; height: 26px; object-fit: cover; border: 1px solid var(--line); background: #fff; }
+    header h1 { font-size: 0.95rem; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; }
+    .header-meta { display: flex; align-items: center; gap: 8px; font-size: 0.74rem; color: var(--muted); flex-wrap: wrap; }
+    .sync-pill {
+      padding: 2px 7px; border: 1px solid var(--line); font-size: 0.68rem;
+      color: var(--ok); letter-spacing: 0.03em; text-transform: uppercase;
+    }
+    .sync-pill.err { color: var(--err); border-color: var(--err); }
+    .btn-logout {
+      border: 1px solid var(--line); background: transparent; color: var(--text);
+      padding: 3px 8px; font-size: 0.72rem; cursor: pointer;
+    }
+
+    .container {
+      max-width: 1020px; margin: 12px auto; padding: 0 10px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    /* Quick Selling Dashboard */
+    .sell-panel { background: var(--surface); border: 1px solid var(--line); padding: 12px; }
+    .sell-panel h2 {
+      font-size: 0.78rem; font-weight: 500; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted); margin-bottom: 10px;
+    }
+    .sell-form {
+      display: grid; grid-template-columns: 2fr 72px auto auto; gap: 8px; align-items: end;
+    }
+    @media (max-width: 560px) {
+      .sell-form { grid-template-columns: 1fr 1fr; }
+      .sell-form .field-item { grid-column: 1 / -1; }
+    }
+    .credit-row {
+      display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap;
+    }
+    .credit-toggle {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 0.78rem; color: var(--warn); cursor: pointer; user-select: none;
+    }
+    .credit-toggle input { width: 15px; height: 15px; accent-color: var(--warn); }
+    .credit-client-input {
+      flex: 1; min-width: 160px; padding: 6px 9px; border: 1px solid var(--warn);
+      background: var(--bg); color: var(--text); font-size: 0.82rem; border-radius: var(--radius);
+      display: none;
+    }
+    .credit-client-input.show { display: block; }
+
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label {
+      font-size: 0.66rem; font-weight: 500; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--muted);
+    }
+    .field select, .field input {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius);
+      font-size: 0.88rem; background: var(--bg); color: var(--text);
+    }
+    .field select:focus, .field input:focus { outline: none; border-color: var(--accent); }
+    .sell-preview {
+      padding: 8px 10px; border: 1px solid var(--line); background: var(--bg);
+      color: var(--ok); font-weight: 600; font-size: 0.85rem; text-align: center; white-space: nowrap;
+    }
+    .sell-preview.is-credit { color: var(--warn); border-color: var(--warn); }
+    .sell-submit {
+      padding: 9px 14px; border: 1px solid var(--accent); border-radius: var(--radius);
+      background: var(--accent); color: var(--accent-ink); font-weight: 600;
+      font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; cursor: pointer; white-space: nowrap;
+    }
+    .sell-submit:disabled { opacity: 0.4; cursor: not-allowed; }
+    .sell-note { margin-top: 6px; font-size: 0.76rem; color: var(--muted); min-height: 1em; }
+    .sell-note.err { color: var(--err); }
+    .sell-note.ok { color: var(--ok); }
+    .sell-note.warn { color: var(--warn); }
+
+    /* Stats */
+    .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 720px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--line); padding: 10px 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .stat-card .label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .stat-card .value { font-size: 1.08rem; font-weight: 500; white-space: nowrap; }
+    .stat-card.revenue .value { color: var(--ok); }
+    .stat-card.credits .value { color: var(--warn); }
+
+    /* Tabs */
+    .tabs {
+      display: flex; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 6px;
+      overflow-x: auto;
+    }
+    .tab-btn {
+      background: transparent; border: 1px solid var(--line); color: var(--muted);
+      padding: 6px 12px; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.06em;
+      cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .tab-btn.active {
+      background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600;
+    }
+    .tab-badge {
+      padding: 0 5px; font-size: 0.68rem; background: var(--warn); color: #1a1a1a; font-weight: 700;
+    }
+    .tab-panel { display: none; flex-direction: column; gap: 10px; }
+    .tab-panel.active { display: flex; }
+
+    /* Sections */
+    .section { background: var(--surface); border: 1px solid var(--line); padding: 12px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+    .section-header h2 {
+      font-size: 0.78rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted);
+    }
+
+    /* Item Grids */
+    .item-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    @media (min-width: 720px) { .item-grid { grid-template-columns: repeat(4, 1fr); } }
+    .item-btn {
+      background: var(--bg); border: 1px solid var(--line); padding: 9px 10px;
+      text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--text);
+    }
+    .item-btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--muted); }
+    .item-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .item-row-top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+    .item-btn .name { font-weight: 500; font-size: 0.84rem; }
+    .item-btn .price { font-size: 0.78rem; color: var(--ok); white-space: nowrap; }
+    .item-btn .meta { font-size: 0.7rem; color: var(--muted); }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 7px 6px; text-align: left; border-bottom: 1px solid var(--line); font-size: 0.8rem; white-space: nowrap; }
+    th { font-size: 0.66rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .price-input { width: 68px; padding: 3px 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 0.78rem; }
+
+    .badge { display: inline-block; padding: 1px 6px; border: 1px solid var(--line); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge.ok { color: var(--ok); }
+    .badge.low { color: var(--warn); }
+    .badge.out { color: var(--err); }
+
+    .qty-controls { display: flex; align-items: center; gap: 5px; }
+    .qty-btn { width: 24px; height: 24px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-weight: 500; cursor: pointer; }
+    .qty-val { min-width: 22px; text-align: center; }
+
+    .log-list { list-style: none; max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .log-list li {
+      font-size: 0.78rem; padding: 6px 8px; background: var(--bg); border: 1px solid var(--line);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .log-right { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .log-amount { color: var(--ok); font-weight: 500; }
+    .log-amount.credit { color: var(--warn); }
+    .log-list .time { color: var(--muted); font-size: 0.7rem; }
+
+    .btn-pay {
+      background: transparent; border: 1px solid var(--ok); color: var(--ok);
+      padding: 3px 8px; font-size: 0.7rem; text-transform: uppercase; cursor: pointer;
+    }
+    .btn-pay:hover { background: var(--ok); color: #1a1a1a; }
+
+    .btn-reset {
+      background: transparent; border: 1px solid var(--line); padding: 3px 8px;
+      font-size: 0.7rem; cursor: pointer; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .btn-reset:hover { color: var(--text); border-color: var(--muted); }
+
+    /* Loading circles */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block; width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid var(--line); border-top-color: var(--accent);
+      animation: spin 0.7s linear infinite; vertical-align: middle;
+    }
+    .spin-box { grid-column: 1 / -1; text-align: center; padding: 14px; color: var(--muted); }
+    .log-list li.spin-box { justify-content: center; }
+    .is-loading { position: relative; pointer-events: none; color: transparent !important; }
+    .is-loading > * { visibility: hidden; }
+    .is-loading::after {
+      content: ""; position: absolute; top: 50%; left: 50%; width: 16px; height: 16px;
+      margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid var(--muted);
+      border-top-color: transparent; animation: spin 0.7s linear infinite;
+    }
+    .sync-pill.busy::before {
+      content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px;
+      border-radius: 50%; border: 1px solid currentColor; border-top-color: transparent;
+      animation: spin 0.7s linear infinite;
+    }
+    .boot {
+      position: fixed; inset: 0; z-index: 200; background: var(--bg); display: flex;
+      flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    }
+    .boot .spinner { width: 38px; height: 38px; border-width: 3px; }
+    .stock-input { width: 56px; text-align: center; }
+
+    .kind-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .kind-row .tab-btn { justify-content: center; padding: 9px; }
+
+    .price-input:disabled, .qty-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .mini-history {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-width: 1020px; margin: 0 auto;
+      background: var(--surface); border-top: 1px solid var(--muted);
+      padding: 0 10px env(safe-area-inset-bottom);
+    }
+    .mini-history summary {
+      padding: 7px 2px; cursor: pointer; font-size: 0.7rem; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--muted);
+    }
+    .mini-history .log-list { height: 18vh; max-height: none; margin-bottom: 6px; gap: 3px; }
+    .mini-history .log-list li { font-size: 0.72rem; padding: 4px 7px; }
+    #tab-vente { padding-bottom: 27vh; }
+
+    /* Bigger kredi box */
+    .credit-toggle { font-size: 1rem; gap: 10px; min-height: 44px; padding: 6px 4px; }
+    .credit-toggle input { width: 26px; height: 26px; flex: none; cursor: pointer; }
+
+    .qty-pick { display: flex; align-items: center; justify-content: center; gap: 12px; }
+    .qty-pick button { width: 52px; height: 52px; font-size: 1.5rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); cursor: pointer; }
+    .qty-pick button:disabled { opacity: 0.3; }
+    .qty-pick input { width: 80px; height: 52px; text-align: center; font-size: 1.4rem; background: var(--bg); color: var(--text); border: 1px solid var(--line); }
+
+    #cartBar:not(:empty) { padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
+    #cartBar .log-list { height: auto; max-height: 16vh; }
+    .cart-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .cart-actions .install-primary { flex: 1; padding: 11px; font-size: 0.85rem; }
+
+    #trashModal .install-card { max-height: 88vh; overflow-y: auto; }
+    #trashModal .log-list { width: 100%; max-height: 26vh; text-align: left; }
+    #trashModal h3 { font-size: 0.85rem; text-align: left; margin: 10px 0 6px; }
+    .trash-actions { display: flex; width: 100%; gap: 6px; margin-top: 6px; }
+    .trash-actions button { flex: 1; }
+
+    /* Simple screen for employees: tap an item, confirm, done */
+    #simpleHint, #toast { display: none; }
+    body.simple .sell-panel { background: none; border: 0; padding: 0; margin: 0; }
+    body.simple .sell-panel > :not(#sellNote) { display: none; }
+    body.simple .stats-grid, body.simple #currentDate { display: none; }
+    body.simple #simpleHint { display: block; font-size: 1.2rem; margin: 4px 0 10px; }
+    body.simple .tabs .tab-btn { flex: 1; justify-content: center; min-height: 52px; font-size: 1rem; }
+    body.simple .item-grid { gap: 10px; }
+    body.simple .item-btn { min-height: 104px; padding: 14px; border-radius: 10px; }
+    body.simple .item-btn * { font-size: 1.05rem; line-height: 1.35; }
+    body.simple .section-header h2 { font-size: 1.15rem; }
+    body.simple .install-primary, body.simple .sell-submit { min-height: 54px; font-size: 1.05rem; }
+    body.simple .mini-history .log-list { height: 11vh; }
+    body.simple .mini-history .log-list li { font-size: 0.9rem; }
+    #toast.show { display: block; position: fixed; z-index: 200; left: 12px; right: 12px; top: 40%;
+      padding: 22px; border-radius: 12px; background: var(--ok); color: var(--accent-ink);
+      font-size: 1.3rem; text-align: center; pointer-events: none; }
+    /* square corners */
+    *:not(.spinner), *::before, *::after { border-radius: 0 !important; }
+  </style>
+</head>
+<body>
+
+  <div class="boot" id="bootScreen">
+    <span class="spinner"></span>
+    <span id="bootText">Ap chaje...</span>
+    <button class="btn-logout" id="bootRetry" style="display:none" onclick="location.reload()">Eseye ankò</button>
+  </div>
+  <script>
+    setTimeout(function () {
+      if (!document.getElementById("bootScreen")) return;
+      document.getElementById("bootText").textContent = "Koneksyon an ap pran tan...";
+      document.getElementById("bootRetry").style.display = "inline-block";
+    }, 15000);
+  </script>
+
+  <!-- Huge One-Time Install Popup -->
+  <div class="install-modal" id="installModal" role="dialog" aria-modal="true">
+    <div class="install-card">
+      <img src="./icon.jpg" alt="Dachbòd by Batisè" />
+      <h2>Dachbòd by Batisè</h2>
+      <p id="installDesc">Enstale aplikasyon an sou telefòn ou pou w louvri l pi vit, sou tout ekran an, ak enfòmasyon yo toujou ajou.</p>
+      <div class="install-actions">
+        <button class="install-primary" id="installBtn" onclick="triggerInstall()">Enstale l kounye a</button>
+        <button class="install-skip" onclick="dismissInstall()">Kontinye nan navigatè a</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sale confirmation -->
+  <div class="install-modal" id="confirmModal" role="dialog" aria-modal="true" onclick="if (event.target === this) closeConfirm()">
+    <form class="install-card" onsubmit="confirmSale(event)">
+      <h2 id="confirmName"></h2>
+      <div class="qty-pick">
+        <button type="button" id="confirmMinus" aria-label="Mwens" onclick="stepQty(-1)">−</button>
+        <input id="confirmQty" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="Kantite" onfocus="this.select()" oninput="updateConfirmTotal()" onchange="updateConfirmTotal(true)" />
+        <button type="button" id="confirmPlus" aria-label="Plis" onclick="stepQty(1)">+</button>
+      </div>
+      <p id="confirmPrice"></p>
+      <label class="credit-toggle"><input type="checkbox" id="confirmCredit" onchange="toggleConfirmCredit()" /> Vann sou kredi</label>
+      <input type="text" id="confirmClient" class="credit-client-input" style="width:100%; flex:none" placeholder="Non kliyan an (egz. Jan)" />
+      <div class="install-actions">
+        <button class="install-primary" id="confirmBtn" data-load="confirm" type="submit">Konfime</button>
+        <button class="install-skip" type="button" style="color:var(--text); border-color:var(--muted); padding:13px" onclick="addToCart()">Ajoute nan panye</button>
+        <button class="install-skip" type="button" onclick="closeConfirm()">Anile</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="install-modal" id="cancelModal" role="dialog" aria-modal="true">
+    <form class="install-card" onsubmit="confirmCancel(event)">
+      <h2>Anile vant la</h2>
+      <p id="cancelText"></p>
+      <input type="text" id="cancelReason" class="credit-client-input show" style="width:100%; flex:none" placeholder="Rezon (si w vle)" autocomplete="off" />
+      <div class="auth-err" id="cancelErr"></div>
+      <div class="install-actions">
+        <button class="install-primary" data-load="cancel" type="submit">Anile vant la</button>
+        <button class="install-skip" type="button" onclick="closeCancel()">Fèmen</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="install-modal" id="wipeModal" role="dialog" aria-modal="true">
+    <form class="install-card" onsubmit="confirmWipe(event)">
+      <h2 id="wipeTitle"></h2>
+      <p id="wipeInfo"></p>
+      <input type="password" id="wipePass" class="credit-client-input show" style="width:100%; flex:none" placeholder="Modpas pa w" autocomplete="off" required />
+      <div class="auth-err" id="wipeErr"></div>
+      <div class="install-actions">
+        <button class="install-primary" data-load="wipe" type="submit">Efase</button>
+        <button class="install-skip" type="button" onclick="closeWipe()">Anile</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="install-modal" id="cartModal" role="dialog" aria-modal="true">
+    <form class="install-card" onsubmit="checkout(event)">
+      <h2 id="cartTotal"></h2>
+      <p id="cartSummary"></p>
+      <label class="credit-toggle"><input type="checkbox" id="cartCredit" onchange="toggleCartCredit()" /> Vann sou kredi</label>
+      <input type="text" id="cartClient" class="credit-client-input" style="width:100%; flex:none" placeholder="Non kliyan an (egz. Jan)" />
+      <div class="install-actions">
+        <button class="install-primary" type="submit">Konfime</button>
+        <button class="install-skip" type="button" onclick="closeCheckout()">Anile</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="install-modal" id="trashModal" role="dialog" aria-modal="true">
+    <div class="install-card">
+      <h2>Korbèy</h2>
+      <h3>Trezò <span id="trashCount-cash"></span></h3>
+      <ul class="log-list" id="trashList-cash"></ul>
+      <div class="trash-actions">
+        <button class="btn-reset" type="button" onclick="trashDo('restore','cash')">Remèt tout</button>
+        <button class="btn-reset" type="button" style="color:var(--err); border-color:var(--err)" onclick="trashDo('purge','cash')">Vide nèt</button>
+      </div>
+      <h3>Vant ak sèvis <span id="trashCount-sale"></span></h3>
+      <ul class="log-list" id="trashList-sale"></ul>
+      <div class="trash-actions">
+        <button class="btn-reset" type="button" onclick="trashDo('restore','sale')">Remèt tout</button>
+        <button class="btn-reset" type="button" style="color:var(--err); border-color:var(--err)" onclick="trashDo('purge','sale')">Vide nèt</button>
+      </div>
+      <input type="password" id="trashPass" class="credit-client-input show" style="width:100%; flex:none; margin-top:12px" placeholder="Modpas pa w (pou efase nèt)" autocomplete="off" />
+      <div class="auth-err" id="trashErr"></div>
+      <div class="install-actions">
+        <button class="install-skip" type="button" onclick="closeTrash()">Fèmen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Login Gate -->
+  <div class="auth-wrap" id="authScreen">
+    <form class="auth-card" onsubmit="handleLogin(event)">
+      <div class="auth-brand">
+        <img src="./icon.jpg" alt="Dachbòd by Batisè" />
+        <div>
+          <h1>Dachbòd by Batisè</h1>
+          <p>Koneksyon anplwaye</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="userSelect">Non anplwaye a</label>
+        <select id="userSelect" required></select>
+      </div>
+      <div class="field">
+        <label for="passInput">Modpas</label>
+        <input id="passInput" type="password" placeholder="Modpas" required />
+      </div>
+      <div class="auth-err" id="authErr"></div>
+      <button class="sell-submit" data-load="login" type="submit">Antre</button>
+      <button type="button" class="btn-reset" style="margin-top:8px; width:100%" onclick="shareLink()">Lyen pou lòt telefòn</button>
+    </form>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="appScreen" style="display: none;">
+    <header>
+      <div class="brand-row">
+        <img src="./icon.jpg" alt="Dachbòd by Batisè" />
+        <h1>Dachbòd by Batisè</h1>
+      </div>
+      <div class="header-meta">
+        <span id="activeUser" style="color: var(--text);"></span>
+        <span class="sync-pill" id="syncStatus">Ap konekte</span>
+        <span id="currentDate"></span>
+        <button class="btn-logout" onclick="logout()">Sòti</button>
+      </div>
+    </header>
+    <details id="settings" style="display:none; margin:12px 0; padding:12px; border:1px solid var(--line)">
+      <summary>Paramèt ak enfòmasyon koneksyon</summary>
+      <div id="settingsBody" style="display:grid; gap:12px; margin-top:12px; overflow-wrap:anywhere"></div>
+    </details>
+    <div id="guide">
+      <b>Pou kòmanse</b>
+      <button type="button" data-task="Ajoute premye atik ou (Stòk ak pri)" onclick="switchTab('stock')"></button>
+      <button type="button" data-task="Ajoute yon anplwaye" onclick="switchTab('staff')"></button>
+      <button type="button" data-task="Voye lyen an bay ekip ou" onclick="localStorage.setItem('bat_shared','1'); shareLink()"></button>
+      <button type="button" data-task="Fè yon premye vant" onclick="switchTab('vente')"></button>
+      <button type="button" onclick="localStorage.setItem('bat_guide_done','1'); this.parentElement.style.display='none'">Fèmen gid la</button>
+    </div>
+
+    <main class="container">
+      <!-- Top Quick Sale -->
+      <section class="sell-panel">
+        <h2>Kès &mdash; Vant / Sèvis / Kredi</h2>
+        <div class="kind-row">
+          <button type="button" class="tab-btn active" id="kind-boisson" onclick="setSaleKind('boisson')">Atik</button>
+          <button type="button" class="tab-btn" id="kind-service" onclick="setSaleKind('service')">Sèvis</button>
+        </div>
+        <form class="sell-form" onsubmit="submitSale(event)">
+          <div class="field field-item">
+            <label for="sellSelect" id="sellLabel">Atik</label>
+            <input type="hidden" id="sellSelect" value="" />
+            <div class="picker" id="sellPicker">
+              <button type="button" class="picker-btn" id="sellPickerBtn" onclick="toggleSellPicker(event)">
+                <span id="sellPickerLabel">Chwazi...</span>
+                <span style="color:var(--muted);">▾</span>
+              </button>
+              <div class="picker-backdrop" onclick="closeSellPicker()"></div>
+              <div class="picker-menu" id="sellPickerMenu" role="listbox"></div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sellQty">Kantite</label>
+            <input id="sellQty" type="number" min="1" value="1" oninput="updateSalePreview()" />
+          </div>
+          <div class="sell-preview" id="sellPreview">0 HTG</div>
+          <button class="sell-submit" id="sellBtn" data-load="sale" type="submit">Anrejistre</button>
+        </form>
+        <div class="credit-row">
+          <label class="credit-toggle">
+            <input type="checkbox" id="isCredit" onchange="toggleCreditMode()" />
+            Vann sou kredi
+          </label>
+          <input type="text" id="creditClient" class="credit-client-input" placeholder="Non kliyan an (egz. Jan)" />
+        </div>
+        <div class="sell-note" id="sellNote"></div>
+      </section>
+
+      <!-- Stats -->
+      <section class="stats-grid">
+        <div class="stat-card revenue">
+          <span class="label">Total jodi a</span>
+          <span class="value" id="dailyTotal">0 HTG</span>
+        </div>
+        <div class="stat-card credits">
+          <span class="label">Kredi (kantite / total)</span>
+          <span class="value" id="creditStat">0 · 0 HTG</span>
+        </div>
+        <div class="stat-card">
+          <span class="label">Bwason</span>
+          <span class="value" id="drinksSold">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="label">Sèvis</span>
+          <span class="value" id="servicesLogged">0</span>
+        </div>
+      </section>
+
+      <p id="simpleHint">Peze sa kliyan an achte</p>
+      <div id="toast" role="status"></div>
+
+      <!-- Navigation Tabs -->
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="vente" onclick="switchTab('vente')">Vant</button>
+        <button class="tab-btn" data-tab="credits" onclick="switchTab('credits')">
+          Kredi <span class="tab-badge" id="creditBadge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="stock" onclick="switchTab('stock')">Stòk ak pri</button>
+        <button class="tab-btn" data-tab="history" onclick="switchTab('history')">Istorik</button>
+        <button class="tab-btn" data-tab="staff" id="staffBtn" style="display:none" onclick="switchTab('staff')">Anplwaye</button>
+        <button class="tab-btn" data-tab="cash" id="cashBtn" style="display:none" onclick="switchTab('cash')">Trezò</button>
+      </nav>
+
+      <!-- Tab: Vante -->
+      <div class="tab-panel active" id="tab-vente">
+        <div class="mini-history">
+        <div id="cartBar"></div>
+        <details open ontoggle="window.fitBottom && fitBottom()">
+          <summary>Istorik jodi a</summary>
+          <ul class="log-list" id="miniLog"></ul>
+        </details>
+        </div>
+        <section class="section">
+          <div class="section-header"><h2>Bwason</h2></div>
+          <div class="item-grid" id="boissonsGrid"></div>
+        </section>
+        <section class="section">
+          <div class="section-header"><h2>Sèvis</h2></div>
+          <div class="item-grid" id="servicesGrid"></div>
+        </section>
+      </div>
+
+      <!-- Tab: Credits -->
+      <div class="tab-panel" id="tab-credits">
+        <section class="section">
+          <div class="section-header">
+            <h2>Jesyon kredi</h2>
+            <span id="creditSummary" style="font-size: 0.78rem; color: var(--warn);">0 kredi · 0 HTG</span>
+          </div>
+          <ul class="log-list" id="creditList">
+            <li style="color: var(--muted);">Pa gen okenn kredi pou kounye a.</li>
+          </ul>
+        </section>
+      </div>
+
+      <!-- Tab: Stock -->
+      <div class="tab-panel" id="tab-stock">
+        <section class="section" id="itemSection" style="display:none">
+          <div class="section-header"><h2>Ajoute / modifye atik ak sèvis</h2></div>
+          <form onsubmit="saveItem(event)" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="field"><label for="itemType">Kalite</label>
+              <select id="itemType" onchange="resetItemForm()"><option value="boisson">Bwason</option><option value="service">Sèvis</option></select></div>
+            <div class="field"><label for="itemId">Kisa w ap modifye</label><select id="itemId" onchange="pickItem()"></select></div>
+            <div class="field"><label for="itemName">Non</label><input id="itemName" type="text" autocomplete="off" required /></div>
+            <div class="field"><label for="itemPrice">Pri (HTG)</label><input id="itemPrice" type="number" inputmode="numeric" min="0" step="1" required /></div>
+            <div class="field" id="itemStockField"><label for="itemStock">Kantite ki genyen</label><input id="itemStock" type="number" inputmode="numeric" min="0" step="1" /></div>
+            <div class="field" id="itemLowField"><label for="itemLow">Avèti lè rete</label><input id="itemLow" type="number" inputmode="numeric" min="0" step="1" /></div>
+            <button class="sell-submit" data-load="item" type="submit">Anrejistre</button>
+            <button type="button" class="btn-reset" id="itemDelete" data-load="itemDelete" style="display:none; padding:9px; color:var(--err); border-color:var(--err)" onclick="deleteItem()">Efase atik sa a</button>
+            <div class="sell-note" id="itemNote"></div>
+          </form>
+        </section>
+        <section class="section">
+          <div class="section-header"><h2>Jesyon stòk ak pri (HTG)</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Atik</th>
+                  <th>Tip</th>
+                  <th>Pri</th>
+                  <th>Eta</th>
+                  <th>Kantite</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- Tab: Staff -->
+      <div class="tab-panel" id="tab-staff">
+        <section class="section">
+          <div class="section-header"><h2>Anplwaye yo (<span id="staffCount">0</span>)</h2></div>
+          <ul class="log-list" id="staffList" style="max-height:none"></ul>
+          </section>
+        <section class="section">
+          <div class="section-header"><h2>Ajoute anplwaye / chanje modpas</h2></div>
+          <form onsubmit="saveEmployee(event)" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="field"><label for="staffName">Non anplwaye a (nouvo oswa youn ki la)</label>
+              <input id="staffName" list="staffNames" autocomplete="off" required /><datalist id="staffNames"></datalist></div>
+            <div class="field"><label for="staffPass">Nouvo modpas li</label>
+              <input id="staffPass" type="password" minlength="6" autocomplete="new-password" required /></div>
+            <div class="field"><label for="adminPass">Modpas pa w (pou konfime)</label>
+              <input id="adminPass" type="password" required /></div>
+            <button class="sell-submit" data-load="staff" type="submit">Anrejistre</button>
+            <div class="sell-note" id="staffNote"></div>
+          </form>
+        </section>
+      </div>
+
+      <!-- Tab: Cash -->
+      <div class="tab-panel" id="tab-cash">
+        <section class="section">
+          <div class="section-header"><h2>Lajan ki nan kès la</h2></div>
+          <div id="cashBalance" style="font-size:1.8rem; color:var(--ok)">...</div>
+          <input id="cashEdit" class="price-input" type="number" inputmode="decimal" min="0" step="0.01" aria-label="Lajan ki nan kès la" style="display:none; width:100%; font-size:1.8rem; padding:6px 10px; color:var(--ok)" onkeydown="if (event.key === 'Enter') this.blur()" onchange="editCash(this)" />
+        </section>
+        <section class="section">
+          <div class="section-header"><h2>Nouvo operasyon</h2></div>
+          <form onsubmit="saveCash(event)" style="display:flex; flex-direction:column; gap:10px;">
+            <div class="field"><label for="cashKind">Kisa w ap fè</label>
+              <select id="cashKind" onchange="toggleCashKind()">
+                <option value="salary">Peye yon anplwaye</option>
+                <option value="purchase">Achte yon bagay pou estidyo a</option>
+                <option value="adjust">Korije kantite lajan ki genyen an</option>
+              </select></div>
+            <div class="field" id="cashWhoField"><label for="cashWho">Anplwaye</label><select id="cashWho"></select></div>
+            <div class="field"><label for="cashAmount" id="cashAmountLabel">Kantite lajan (HTG)</label>
+              <input id="cashAmount" type="number" inputmode="decimal" min="0" step="0.01" required /></div>
+            <div class="field"><label for="cashText">Detay</label><input id="cashText" type="text" /></div>
+            <button class="sell-submit" data-load="cash" type="submit">Anrejistre</button>
+            <div class="sell-note" id="cashNote"></div>
+          </form>
+        </section>
+        <section class="section">
+          <div class="section-header"><h2>Dènye mouvman yo</h2></div>
+          <ul class="log-list" id="cashList" style="max-height:320px"></ul>
+          <button class="btn-reset" id="wipeCashBtn" style="display:none; margin-top:8px; padding:9px; width:100%; color:var(--err); border-color:var(--err)" onclick="openWipe('cash')">Efase istorik trezò a</button>
+        </section>
+      </div>
+
+      <!-- Tab: History -->
+      <div class="tab-panel" id="tab-history">
+        <button class="sell-submit" data-load="recap" onclick="sendRecap()">Voye rezime jounen an sou WhatsApp</button>
+        <section class="section" id="purchaseSection" style="display:none">
+          <div class="section-header"><h2>Acha pou estidyo a</h2></div>
+          <ul class="log-list" id="purchaseList"></ul>
+        </section>
+        <button class="btn-reset" id="backupBtn" data-load="backup" style="display:none; padding:9px" onclick="downloadBackup()">Telechaje yon kopi done yo</button>
+        <button class="btn-reset" id="wipeBtn" style="display:none; padding:9px; color:var(--err); border-color:var(--err)" onclick="openWipe()">Efase tout istorik la</button>
+        <button class="btn-reset" id="trashBtn" style="display:none; padding:9px" onclick="openTrash()">Korbèy</button>
+        <section class="section" id="cashHistorySection" style="display:none">
+          <div class="section-header"><h2>Istorik trezò</h2></div>
+          <ul class="log-list" id="cashHistory"></ul>
+        </section>
+        <section class="section">
+          <div class="section-header"><h2>Istorik chak jou</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dat</th>
+                  <th>Bwason</th>
+                  <th>Sèvis</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody">
+                <tr><td colspan="4" style="color: var(--muted);">Ap chaje...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="section">
+          <div class="section-header">
+            <h2>Sa ki fèt jodi a</h2>
+            <button class="btn-reset" id="resetBtn" data-load="reset" style="display:none" onclick="resetDay()">Efase jounen an</button>
+          </div>
+          <ul class="log-list" id="activityLog">
+            <li style="color: var(--muted);">Ap chaje...</li>
+          </ul>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./supabase.js"></script>
+  <style>
+    #setup { display:none; position:fixed; inset:0; z-index:9999; overflow:auto; padding:40px 32px; background:#1f1d1b; color:#e8e4dc; color-scheme:dark; }
+    #setup form { max-width:360px; margin:auto; display:grid; gap:18px; }
+    #setup img { width:96px; margin:0 auto; filter:invert(0.92); mix-blend-mode:screen; }
+    #setup h2 { margin:0; font-weight:500; font-size:1.2rem; color:#e8e4dc; }
+    #setup p { margin:0; color:#a8a299; line-height:1.6; }
+    #setup p:empty { display:none; }
+    #setupBody { display:grid; gap:18px; }
+    #setup label { font-size:0.75rem; letter-spacing:0.1em; color:#a8a299; }
+    #setup input { display:block; width:100%; margin-top:6px; padding:12px 0; font-size:1rem; background:transparent; color:#e8e4dc; border:0; border-bottom:1px solid #55504a; border-radius:0; outline:none; }
+    #setup .act { display:block; padding:13px; text-align:center; border:1px solid #55504a; background:transparent; color:#e8e4dc; text-decoration:none; font-size:0.9rem; }
+    #setup .main { padding:15px; background:#7f1d2d; color:#f4f1ea; border:0; font-weight:500; letter-spacing:0.12em; }
+    #setup .quiet { background:none; border:0; color:#a8a299; text-decoration:underline; }
+    #setupErr { color:#e59a9a !important; }
+    #guide { display:none; margin:12px 0; padding:14px; border:1px solid var(--line); }
+    #guide button { display:block; width:100%; margin-top:8px; padding:11px; text-align:left; background:transparent; color:var(--text); border:1px solid var(--line); }
+  </style>
+  <div id="setup">
+    <form id="setupForm">
+      <img src="./icon.jpg" alt="Batisè" />
+      <p id="setupCount"></p>
+      <h2 id="setupTitle"></h2>
+      <div id="setupBody"></div>
+      <p id="setupErr"></p>
+      <button class="main" id="setupNext" type="submit"></button>
+      <button class="quiet" id="setupBack" type="button"></button>
+    </form>
+  </div>
+  <script>
+  (async () => {
+    const CFG = "bat_config", STEP = "bat_step", $ = id => document.getElementById(id);
+    const REF = /^https:\/\/[a-z0-9]+\.supabase\.co$/;
+    const link = new URLSearchParams(location.hash.slice(1));
+    let cfg = null;
+    try { cfg = JSON.parse(localStorage.getItem(CFG)); } catch {}
+    if (!cfg && link.get("u") && link.get("k")) {
+      const u = link.get("u"), k = link.get("k");
+      history.replaceState(null, "", location.pathname);
+      if (REF.test(u) && k.startsWith("sb_publishable_") && confirm("Konekte telefòn sa a ak " + u + " ?")) {
+        localStorage.setItem(CFG, JSON.stringify({ url: u, key: k }));
+        return location.reload();
+      }
+    }
+    const a = (href, text) => `<a class="act" href="${href}" target="_blank" rel="noopener">${text}</a>`;
+    const copy = (id, text) => `<button class="act" type="button" id="${id}">${text}</button>`;
+    const field = (id, label, type) => `<label>${label}<input id="${id}" type="${type || "text"}" autocomplete="off" autocapitalize="off" required></label>`;
+    async function copyText(button, text) {
+      try { await navigator.clipboard.writeText(text); button.textContent = "Kopye ✓"; }
+      catch { $("setupErr").textContent = "Telefòn nan pa kite m kopye. Eseye ankò."; }
+    }
+    function page(o) {
+      $("setup").style.display = "block";
+      $("setup").scrollTop = 0;
+      $("setupCount").textContent = o.count || "";
+      $("setupTitle").textContent = o.title;
+      $("setupBody").innerHTML = o.body;
+      $("setupErr").textContent = "";
+      $("setupNext").textContent = o.next;
+      $("setupBack").textContent = o.back || "";
+      $("setupBack").style.display = o.back ? "" : "none";
+      $("setupBack").onclick = o.onBack;
+      $("setupForm").onsubmit = async e => {
+        e.preventDefault();
+        $("setupNext").disabled = true;
+        try { await o.submit(); } catch (err) { $("setupErr").textContent = err.message; }
+        $("setupNext").disabled = false;
+      };
+    }
+
+    if (!cfg) {
+      let sql = "";
+      fetch("./setup.sql").then(r => r.ok ? r.text() : "").then(t => { sql = t; }).catch(() => {});
+      const steps = [
+        { title: "Byenveni", next: "Kòmanse",
+          body: `<p>Dachbòd la ede w swiv vant, stòk, kredi ak lajan biznis ou.</p><p>Done yo rete nan pwòp kont Supabase ou. Supabase se yon sèvis sou entènèt ki sere yo. Se ou ki mèt yo.</p><p>Ou bezwen: entènèt, yon adrès imèl, ak apeprè 10 minit.</p><p>Si patwon ou deja enstale l, pa kontinye: mande l "Lyen pou lòt telefòn".</p>` },
+        { title: "Kreye depo done w la", next: "Mwen fini",
+          body: `<p>Kreye yon kont, epi yon "New project". Bay li non biznis ou.</p><p>Ekri modpas baz done a yon kote ki an sekirite. Tann 2 minit pou pwojè a pare.</p>${a("https://supabase.com/dashboard/new", "Louvri Supabase")}` },
+        { title: "Prepare depo a", next: "Mwen wè kod la",
+          body: `<p>Kòd sa a kreye tout tablo app la bezwen. Ou pa bezwen konprann li. Fè l yon sèl fwa.</p><p>1. Kopye l.</p>${copy("copySql", "Kopye SQL la")}<p>2. Louvri SQL Editor, chwazi pwojè a, kole, peze Run.</p>${a("https://supabase.com/dashboard/project/_/sql/new", "Louvri SQL Editor")}<p>3. Anba a ou pral wè KOD ENSTALASYON. W ap bezwen l talè.</p>` },
+        { title: "Konekte telefòn nan", next: "Konekte",
+          body: `<p>De enfòmasyon sa yo di app la ki depo pou l itilize.</p>${a("https://supabase.com/dashboard/project/_/settings/api", "Jwenn Project URL")}${field("sUrl", "Project URL")}${a("https://supabase.com/dashboard/project/_/settings/api-keys", "Jwenn Publishable key")}${field("sKey", "Publishable key")}<p>Pa janm kole kle "secret" la.</p>` }
+      ];
+      const go = i => {
+        localStorage.setItem(STEP, i);
+        const step = steps[i];
+        page({ ...step, count: i ? `Etap ${i} sou 4` : "", back: i ? "Retounen" : "", onBack: () => go(i - 1),
+          submit: async () => {
+            if (i < 3) return go(i + 1);
+            const url = $("sUrl").value.trim().replace(/\/+$/, ""), key = $("sKey").value.trim();
+            if (!REF.test(url)) throw Error("Adrès la dwe sanble ak https://xxxx.supabase.co");
+            if (!key.startsWith("sb_publishable_")) throw Error("Kle a dwe kòmanse ak sb_publishable_");
+            const { error } = await window.supabase.createClient(url, key).rpc("needs_setup");
+            if (error) throw Error("Pa ka konekte. Verifye etap 2 a ak kle a. " + error.message);
+            localStorage.setItem(CFG, JSON.stringify({ url, key }));
+            location.reload();
+          } });
+        if (i === 2) $("copySql").onclick = e => sql ? copyText(e.target, sql) : $("setupErr").textContent = "SQL la poko chaje. Tann yon ti moman.";
+      };
+      return go(Math.min(Number(localStorage.getItem(STEP)) || 0, 3));
+    }
+
+    const db = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false } });
+    const { data } = await db.rpc("needs_setup");
+    if (data !== true) return;
+    const ref = new URL(cfg.url).hostname.split(".")[0];
+    page({ count: "Etap 4 sou 4", title: "Kreye kont mèt la", next: "Kreye kont mwen",
+      body: `<p>Mèt la wè tout bagay epi li deside sa chak anplwaye ka fè.</p>${field("sCode", "Kod enstalasyon")}<p>Ou pa gen kod la? Kopye kòmand sa a, kole l nan SQL Editor, peze Run.</p>${copy("copyCode", "Kopye kòmand lan")}${a(`https://supabase.com/dashboard/project/${ref}/sql/new`, "Louvri SQL Editor")}${field("sShop", "Non biznis la")}${field("sName", "Non ou (w ap chwazi l pou konekte)")}${field("sPass", "Modpas (6 karaktè oswa plis)", "password")}`,
+      back: "Chanje pwojè Supabase", onBack: () => { localStorage.removeItem(CFG); location.reload(); },
+      submit: async () => {
+        const { error } = await db.rpc("create_owner", { p_code: $("sCode").value.trim(), p_business: $("sShop").value, p_name: $("sName").value, p_pass: $("sPass").value });
+        if (error) throw Error(error.message.includes("CODE") ? "Kod la pa bon." : error.message.includes("PASS") ? "Modpas la twò kout." : error.message.includes("NAME") ? "Non an pa bon." : "Sa pa mache: " + error.message);
+        localStorage.removeItem(STEP);
+        location.reload();
+      } });
+    $("copyCode").onclick = e => copyText(e.target, "select setup_code from public.settings;");
+  })();
+
+  // Connection details, for the owner only
+  (() => {
+    const panel = document.getElementById("settings"), body = document.getElementById("settingsBody");
+    const cfg = JSON.parse(localStorage.getItem("bat_config") || "null");
+    if (!cfg) return;
+    const ref = new URL(cfg.url).hostname.split(".")[0], base = "https://supabase.com/dashboard/project/" + ref;
+    const style = "padding:10px; background:transparent; color:var(--text); border:1px solid var(--line); text-align:center; text-decoration:none";
+    function add(tag, text, parent = body) {
+      const el = document.createElement(tag);
+      el.textContent = text;
+      if (tag === "button" || tag === "a") el.style.cssText = style;
+      if (tag === "button") el.type = "button";
+      parent.append(el);
+      return el;
+    }
+    function copy(button, text) {
+      button.onclick = async () => {
+        try { await navigator.clipboard.writeText(text); button.textContent = "Kopye ✓"; }
+        catch { prompt("Kopye sa a:", text); }
+      };
+    }
+    function row(label, value) {
+      add("b", label);
+      add("span", value);
+      copy(add("button", "Kopye " + label), value);
+    }
+    panel.ontoggle = () => {
+      if (!panel.open) return body.replaceChildren();
+      body.replaceChildren();
+      row("Project URL", cfg.url);
+      row("Publishable key", cfg.key);
+      row("Lyen pou lòt telefòn", `${location.origin}${location.pathname}#${new URLSearchParams({ u: cfg.url, k: cfg.key })}`);
+      add("b", "Non mèt la");
+      add("span", localStorage.getItem("bat_owner"));
+      add("b", "Modpas yo");
+      add("span", "Yo chifre: pèsonn pa ka wè yo. Pou chanje modpas yon anplwaye, ale nan Anplwaye. Si mèt la bliye modpas li, kopye kòmand sa a, chanje NOUVO-MODPAS, epi kouri l nan SQL Editor.");
+      copy(add("button", "Kopye kòmand pou nouvo modpas mèt la"),
+        "update public.employees set pass_hash = extensions.crypt('NOUVO-MODPAS', extensions.gen_salt('bf')) where is_admin;");
+      add("b", "Supabase");
+      [["Louvri pwojè a", base], ["SQL Editor", base + "/sql/new"], ["Kle API yo", base + "/settings/api-keys"], ["Modpas baz done a", base + "/database/settings"]]
+        .forEach(([text, href]) => { const link = add("a", text); link.href = href; link.target = "_blank"; link.rel = "noopener"; });
+    };
+  })();
+
+  // First-day checklist, for the owner only
+  setInterval(() => {
+    const $ = id => document.getElementById(id), box = $("guide"), owner = localStorage.getItem("bat_owner");
+    if (!box) return;
+    const boss = localStorage.getItem("bat_owner");
+    const isBoss = boss && $("appScreen").style.display !== "none" && $("activeUser").textContent.includes(boss);
+    $("settings").style.display = isBoss ? "block" : "none";
+    if (!isBoss) $("settings").open = false;
+    const show = !localStorage.getItem("bat_guide_done") && $("appScreen").style.display !== "none"
+      && owner && $("activeUser").textContent.includes(owner);
+    box.style.display = show ? "block" : "none";
+    if (!show) return;
+    const done = [
+      !!document.querySelector("#boissonsGrid .item-btn, #servicesGrid .item-btn"),
+      $("userSelect").options.length > 1,
+      !!localStorage.getItem("bat_shared"),
+      !!document.querySelector("#activityLog .log-amount")
+    ];
+    box.querySelectorAll("[data-task]").forEach((b, i) => b.textContent = (done[i] ? "✓ " : "○ ") + b.dataset.task);
+  }, 1500);
+  </script>
+
+  <script type="module">
+    const { createClient } = window.supabase;
+
+    const CFG = JSON.parse(localStorage.getItem("bat_config") || "null");
+    if (!CFG) await new Promise(() => {}); // the setup screen is showing
+    const SUPABASE_URL = CFG.url;
+    const SUPABASE_ANON_KEY = CFG.key;
+
+    const PERM_KEY = "bat_eleg_perms";
+    const PERMS = [["sell", "Vann"], ["credit", "Resevwa peman kredi"], ["purchase", "Anrejistre acha"],
+      ["stock", "Chanje stòk"], ["price", "Chanje pri"], ["items", "Ajoute / efase atik"],
+      ["cancel", "Anile vant"], ["reset", "Remèt jounen an a zewo"], ["cash", "Jere trezò a"],
+      ["staff", "Jere anplwaye"], ["backup", "Telechaje kopi"], ["others", "Voye vant lòt moun"]];
+    const readPerms = () => { try { return JSON.parse(localStorage.getItem(PERM_KEY)) || {}; } catch { return {}; } };
+    const can = (perm, user = currentUser()) =>
+      user === OWNER || (readPerms()[user] || ["sell", "credit", "purchase"]).includes(perm);
+    const stockLock = () => can("stock") ? "" : "disabled";
+    const priceLock = () => can("price") ? "" : "disabled";
+    const SESSION_KEY = "bat_inv_auth_user";
+    const ADMIN_KEY = "bat_inv_admin_key";
+    let OWNER = localStorage.getItem("bat_owner") || "";
+    const OWNER_KEY = "bat_inv_owner_key";
+    const INSTALL_SEEN_KEY = "bat_elegance_install_seen";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let boissons = [];
+    let services = [];
+    let logs = [];
+    let allLogs = [];
+    let busy = false;
+    let channel = null;
+    let deferredInstall = null;
+    let loaded = false;
+    let stockStale = false;
+    let loading = null;
+    let again = false;
+    let renderTimer = null;
+    const pending = new Set();
+    const SPIN = '<span class="spinner"></span>';
+
+    const installModal = document.getElementById("installModal");
+    const installDesc = document.getElementById("installDesc");
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
+    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const alreadySeen = localStorage.getItem(INSTALL_SEEN_KEY) === "1";
+
+    function showInstallOnce() {
+      if (isStandalone || alreadySeen) return;
+      if (isIOS) installDesc.textContent = "Sou iPhone, nan Safari: peze bouton pataje a (↑), epi chwazi 'Add to Home Screen'.";
+      installModal.classList.add("show");
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstall = e;
+      showInstallOnce();
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredInstall = null;
+      localStorage.setItem(INSTALL_SEEN_KEY, "1");
+      installModal.classList.remove("show");
+    });
+    window.dismissInstall = () => {
+      localStorage.setItem(INSTALL_SEEN_KEY, "1");
+      installModal.classList.remove("show");
+    };
+    window.triggerInstall = async () => {
+      localStorage.setItem(INSTALL_SEEN_KEY, "1");
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        await deferredInstall.userChoice;
+        deferredInstall = null;
+        installModal.classList.remove("show");
+      } else if (isIOS) {
+        alert("Sou iPhone, nan Safari: peze bouton pataje a (↑), epi chwazi 'Add to Home Screen'.");
+        installModal.classList.remove("show");
+      } else {
+        alert("Nan meni Chrome la (⋮), chwazi 'Install app' oswa 'Add to Home screen'.");
+        installModal.classList.remove("show");
+      }
+    };
+    showInstallOnce();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(console.error);
+
+    const syncEl = document.getElementById("syncStatus");
+    document.getElementById("currentDate").textContent = dat(new Date());
+
+    function currentUser() {
+      try {
+        const session = JSON.parse(localStorage.getItem(SESSION_KEY));
+        return session && session.until > Date.now() ? session.name : null;
+      } catch { return null; }
+    }
+
+    function showAuthOrApp() {
+      const u = currentUser();
+      document.getElementById("authScreen").style.display = u ? "none" : "flex";
+      document.getElementById("appScreen").style.display = u ? "block" : "none";
+      if (!u) loadNames();
+      if (u) {
+        document.getElementById("activeUser").textContent = u;
+        document.getElementById("resetBtn").style.display = can("reset", u) ? "" : "none";
+        document.getElementById("staffBtn").style.display = can("staff", u) ? "" : "none";
+        document.getElementById("cashBtn").style.display = can("cash", u) || can("purchase", u) ? "" : "none";
+        loadPerms();
+        setupCash(can("cash", u));
+        const simple = !["items", "cash", "staff"].some(p => can(p, u));
+        const noStock = simple && !can("stock", u) && !can("price", u);
+        document.body.classList.toggle("simple", simple);
+        document.querySelector('.tab-btn[data-tab="stock"]').style.display = noStock ? "none" : "";
+        if (noStock && document.getElementById("tab-stock").classList.contains("active")) switchTab("vente");
+        setTimeout(() => window.fitBottom && fitBottom());
+        document.getElementById("cashHistorySection").style.display = can("cash", u) ? "" : "none";
+        document.getElementById("backupBtn").style.display = can("backup", u) ? "" : "none";
+        document.getElementById("wipeBtn").style.display = u === OWNER ? "" : "none";
+        document.getElementById("wipeCashBtn").style.display = u === OWNER ? "" : "none";
+        document.getElementById("trashBtn").style.display = u === OWNER ? "" : "none";
+        document.getElementById("itemSection").style.display = can("items", u) ? "" : "none";
+        resetItemForm();
+        if (!can("staff", u) && document.getElementById("tab-staff").classList.contains("active")) switchTab("vente");
+        loadNames();
+        if (!loaded) showSpinners(); else render();
+        startRealtime();
+        loadAll();
+      }
+    }
+
+    async function loadNames() {
+      const select = document.getElementById("userSelect");
+      try {
+        const { data } = check(await supabase.rpc("employee_names"));
+        localStorage.setItem(NAMES_KEY, JSON.stringify(data));
+        if (data[0] && data[0] !== OWNER) {
+          OWNER = data[0];
+          localStorage.setItem("bat_owner", OWNER);
+          if (currentUser()) showAuthOrApp();
+        }
+        const logins = readStore(LOGIN_KEY, {});
+        Object.keys(logins).forEach(n => { if (!data.includes(n)) delete logins[n]; });
+        localStorage.setItem(LOGIN_KEY, JSON.stringify(logins));
+        const current = select.value;
+        select.replaceChildren(...data.map(n => new Option(n, n)));
+        if (data.includes(current)) select.value = current;
+        document.getElementById("staffNames").replaceChildren(...data.map(n => new Option(n)));
+        renderStaff(data);
+        document.getElementById("cashWho").replaceChildren(...data.map(n => new Option(n, n)));
+        // Someone who was removed is signed out
+        if (currentUser() && !data.includes(currentUser())) logout();
+      } catch (err) {
+        console.error(err);
+        const names = readStore(NAMES_KEY, []);
+        if (names.length) {
+          const current = select.value;
+          select.replaceChildren(...names.map(n => new Option(n, n)));
+          if (names.includes(current)) select.value = current;
+        } else document.getElementById("authErr").textContent = "Nou pa ka chaje non yo. Tcheke koneksyon an.";
+      }
+    }
+
+    window.handleLogin = async (e) => {
+      e.preventDefault();
+      if (pending.has("login")) return;
+      const user = document.getElementById("userSelect").value;
+      const pass = document.getElementById("passInput").value;
+      const errEl = document.getElementById("authErr");
+      errEl.textContent = "";
+      pending.add("login");
+      applyLoading();
+      try {
+        let ok;
+        try {
+          const token = check(await supabase.rpc("login", { p_name: user, p_pass: pass }).abortSignal(AbortSignal.timeout(8000))).data;
+          ok = !!token;
+          if (ok) {
+            setToken(user, token);
+            await rememberLogin(user, pass, true);
+          }
+        } catch (err) {
+          if (String(err.message).includes("LOCKED")) {
+            errEl.textContent = "Twòp move modpas. Tann 15 minit.";
+            return;
+          }
+          // No internet: same limit, counted on this phone
+          const saved = readStore(LOGIN_KEY, {})[user];
+          if (!saved) throw err;
+          const fails = readStore("bat_eleg_fails", {});
+          const mine = fails[user] || { n: 0, until: 0 };
+          if (mine.until > Date.now()) {
+            errEl.textContent = "Twòp move modpas. Tann 15 minit.";
+            return;
+          }
+          ok = (await scramble(pass, saved.salt)) === saved.hash;
+          if (ok) { delete fails[user]; offlinePass = { user, pass }; }
+          else {
+            mine.n++;
+            if (mine.n >= 5) { mine.n = 0; mine.until = Date.now() + 15 * 60000; }
+            fails[user] = mine;
+          }
+          localStorage.setItem("bat_eleg_fails", JSON.stringify(fails));
+        }
+        if (!ok) { errEl.textContent = "Non an oswa modpas la pa bon."; return; }
+        document.getElementById("passInput").value = "";
+        localStorage.setItem(SESSION_KEY, JSON.stringify({ name: user, until: Date.now() + 7 * 24 * 3600 * 1000 }));
+        showAuthOrApp();
+        flush();
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = "Pa gen koneksyon. Eseye ankò.";
+      } finally {
+        pending.delete("login");
+        applyLoading();
+      }
+    };
+
+    function staffNote(text, type = "") {
+      const el = document.getElementById("staffNote");
+      el.textContent = text;
+      el.className = `sell-note ${type}`;
+    }
+
+    function renderStaff(names) {
+      const button = (text, cls, onClick) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = cls;
+        b.textContent = text;
+        b.onclick = onClick;
+        return b;
+      };
+      document.getElementById("staffCount").textContent = names.length;
+      document.getElementById("staffList").replaceChildren(...names.map(name => {
+        const li = document.createElement("li");
+        const label = document.createElement("span");
+        const right = document.createElement("span");
+        right.className = "log-right";
+        label.textContent = name;
+        right.append(button("Chanje modpas", "btn-reset", () => {
+          document.getElementById("staffName").value = name;
+          document.getElementById("staffPass").focus();
+        }));
+        if (name === OWNER) {
+          const badge = document.createElement("span");
+          badge.className = "badge ok";
+          badge.textContent = "Mèt";
+          right.prepend(badge);
+        } else {
+          const remove = button("Retire", "btn-reset", () => removeEmployee(name));
+          remove.dataset.load = `del:${name}`;
+          right.append(remove);
+        }
+        li.append(label, right);
+        if (currentUser() === OWNER && name !== OWNER) {
+          li.style.flexWrap = "wrap";
+          li.append(permBox(name));
+        }
+        return li;
+      }));
+      fillPerms();
+    }
+
+    function permBox(name) {
+      const box = document.createElement("details");
+      box.style.width = "100%";
+      const title = document.createElement("summary");
+      title.textContent = "Otorizasyon";
+      box.append(title);
+      PERMS.forEach(([perm, text]) => {
+        const row = document.createElement("label");
+        row.style.cssText = "display:flex; gap:8px; padding:6px 0";
+        const tick = document.createElement("input");
+        tick.type = "checkbox";
+        tick.disabled = true;
+        tick.dataset.who = name;
+        tick.dataset.perm = perm;
+        tick.onchange = async () => {
+          tick.disabled = true;
+          const { error } = await supabase.rpc("set_permission",
+            { p_token: myToken(), p_name: name, p_perm: perm, p_on: tick.checked });
+          if (error) { tick.checked = !tick.checked; alert("Nou pa ka chanje l. Tcheke koneksyon an."); }
+          tick.disabled = false;
+        };
+        row.append(tick, text);
+        box.append(row);
+      });
+      return box;
+    }
+
+    async function fillPerms() {
+      if (currentUser() !== OWNER) return;
+      const { data, error } = await supabase.rpc("list_permissions", { p_token: myToken() });
+      if (error) return console.error(error);
+      document.querySelectorAll("#staffList [data-perm]").forEach(t => {
+        t.checked = (data[t.dataset.who] || []).includes(t.dataset.perm);
+        t.disabled = false;
+      });
+    }
+
+    // Keep this phone's copy of the rights current (the database is what enforces them)
+    async function loadPerms() {
+      const user = currentUser();
+      const token = user && tokenOf(user);
+      if (!token || !navigator.onLine) return;
+      const { data, error } = await supabase.rpc("my_permissions", { p_token: token });
+      if (error || !data || currentUser() !== user) return;
+      const all = readPerms();
+      if (JSON.stringify(all[user]) === JSON.stringify(data)) return;
+      all[user] = data;
+      localStorage.setItem(PERM_KEY, JSON.stringify(all));
+      showAuthOrApp();
+    }
+    setInterval(() => { if (!document.hidden) loadPerms(); }, 30000);
+
+    async function removeEmployee(name) {
+      const key = `del:${name}`;
+      if (pending.has(key)) return;
+      const field = document.getElementById("adminPass");
+      if (!field.value) {
+        staffNote("Tape modpas pa w anba a, epi peze Retire ankò.", "warn");
+        field.focus();
+        return;
+      }
+      if (!confirm(`Retire ${name}? Li p ap ka konekte ankò.`)) return;
+      pending.add(key);
+      applyLoading();
+      try {
+        check(await supabase.rpc("delete_employee", { p_admin: currentUser(), p_admin_pass: await confirmToken(field.value), p_name: name }));
+        field.value = "";
+        await loadNames();
+        staffNote(`${name} retire.`, "ok");
+      } catch (err) {
+        console.error(err);
+        staffNote(String(err.message).includes("LOCKED") ? "Twòp move modpas. Tann 15 minit." : String(err.message).includes("ADMIN") ? "Modpas pa w la pa bon." : "Nou pa ka retire l. Tcheke koneksyon an.", "err");
+      } finally {
+        pending.delete(key);
+        applyLoading();
+      }
+    }
+
+    let cashVersion = 0;
+    const cashArgs = () => ({ p_admin: currentUser(), p_pass: tokenOf(currentUser()) });
+
+    function cashNote(text, type = "") {
+      const el = document.getElementById("cashNote");
+      el.textContent = text;
+      el.className = `sell-note ${type}`;
+    }
+
+    function clearCash() {
+      cashVersion++;
+      document.getElementById("cashBalance").textContent = "...";
+      document.getElementById("cashList").replaceChildren();
+      document.getElementById("cashHistory").replaceChildren();
+      document.getElementById("purchaseList").replaceChildren();
+      const edit = document.getElementById("cashEdit");
+      edit.value = "";
+      edit.style.display = "none";
+      document.getElementById("cashBalance").style.display = "";
+      cashNote("");
+    }
+
+    function showCash(data) {
+      document.getElementById("cashBalance").textContent = formatHTG(data.balance);
+      const labels = { sale: "Vant", credit: "Kredi peye", salary: "Peman", purchase: "Acha", adjust: "Koreksyon", cancel: "Anilasyon" };
+      const edit = document.getElementById("cashEdit");
+      const owner = currentUser() === OWNER;
+      document.getElementById("cashBalance").style.display = owner ? "none" : "";
+      edit.style.display = owner ? "" : "none";
+      if (document.activeElement !== edit) edit.value = data.balance;
+      edit.dataset.balance = data.balance;
+      const rows = () => data.moves.map(m => {
+        const li = document.createElement("li");
+        const text = document.createElement("span");
+        const amount = document.createElement("span");
+        text.textContent = `${dat(new Date(m.created_at))} · ${labels[m.kind] || m.kind}: ${m.note}${m.actor ? ` (${m.actor})` : ""}`;
+        amount.className = "log-amount" + (m.amount < 0 ? " credit" : "");
+        amount.style.whiteSpace = "nowrap";
+        amount.textContent = `${m.amount > 0 ? "+" : ""}${formatHTG(m.amount)}`;
+        li.append(text, amount);
+        if (owner) li.append(smallButton("Korbèy", () => toTrash("cash", m.id)));
+        return li;
+      });
+      ["cashList", "cashHistory"].forEach(id => document.getElementById(id).replaceChildren(...rows()));
+    }
+
+    async function loadPurchases() {
+      const user = currentUser();
+      const key = tokenOf(currentUser());
+      if (!user) return;
+      const list = document.getElementById("purchaseList");
+      const message = text => {
+        const li = document.createElement("li");
+        li.textContent = text;
+        list.replaceChildren(li);
+      };
+      if (!key) return message("Sòti epi konekte ankò pou wè acha yo.");
+      const version = ++cashVersion;
+      try {
+        const { data } = check(await supabase.rpc("list_purchases", { p_name: user, p_pass: key }));
+        if (version !== cashVersion) return;
+        if (!data.length) return message("Poko gen acha.");
+        list.replaceChildren(...data.map(p => {
+          const li = document.createElement("li");
+          const text = document.createElement("span");
+          const amount = document.createElement("span");
+          text.textContent = `${dat(new Date(p.created_at))} · ${p.note} (${p.actor})`;
+          amount.className = "log-amount credit";
+          amount.style.whiteSpace = "nowrap";
+          amount.textContent = formatHTG(p.amount);
+          li.append(text, amount);
+          return li;
+        }));
+      } catch (err) {
+        console.error(err);
+        if (version === cashVersion) message("Nou pa ka chaje acha yo. Tcheke koneksyon an.");
+      }
+    }
+
+    async function loadCash() {
+      if (!can("cash")) return loadPurchases();
+      if (!tokenOf(currentUser())) return cashNote("Sòti epi konekte ankò pou wè trezò a.", "warn");
+      const version = ++cashVersion;
+      try {
+        const { data } = check(await supabase.rpc("treasury_view", cashArgs()));
+        if (version !== cashVersion) return;
+        showCash(data);
+        cashNote("");
+      } catch (err) {
+        console.error(err);
+        if (version !== cashVersion) return;
+        cashNote(String(err.message).includes("ADMIN") ? "Sòti epi konekte ankò." : "Nou pa ka mete trezò a ajou. Tcheke koneksyon an.", "err");
+      }
+    }
+
+    window.editCash = async (input) => {
+      const old = Number(input.dataset.balance);
+      const amount = Number(input.value);
+      input.blur();
+      if (currentUser() !== OWNER || pending.has("cash") || input.value === "" || amount < 0 || amount === old
+          || !confirm(`Chanje trezò a: ${formatHTG(old)} → ${formatHTG(amount)}?`)) {
+        input.value = old;
+        return;
+      }
+      pending.add("cash");
+      cashVersion++;
+      try {
+        const { data } = check(await supabase.rpc("treasury_add", { ...cashArgs(), p_kind: "adjust", p_amount: amount, p_note: "" }));
+        cashVersion++;
+        showCash(data);
+        cashNote("Anrejistre.", "ok");
+      } catch (err) {
+        console.error(err);
+        input.value = old;
+        cashNote("Nou pa ka chanje l. Tcheke koneksyon an.", "err");
+      } finally {
+        pending.delete("cash");
+      }
+    };
+
+    // Keep the amount current while the tab is open
+    setInterval(() => {
+      if (!document.hidden && !pending.has("cash") && currentUser() && ["tab-cash", "tab-history"].some(id => document.getElementById(id).classList.contains("active"))) loadCash();
+    }, 10000);
+
+    const cashKinds = [...document.getElementById("cashKind").options];
+    function setupCash(admin) {
+      const select = document.getElementById("cashKind");
+      select.replaceChildren(...cashKinds.filter(o => admin || o.value === "purchase"));
+      select.value = admin ? "salary" : "purchase";
+      toggleCashKind();
+      ["cashBalance", "cashList"].forEach(id => document.getElementById(id).closest("section").style.display = admin ? "" : "none");
+      document.getElementById("purchaseSection").style.display = admin ? "none" : "";
+      document.getElementById("cashBtn").textContent = admin ? "Trezò" : "Acha";
+      cashNote("");
+    }
+
+    window.toggleCashKind = () => {
+      const kind = document.getElementById("cashKind").value;
+      document.getElementById("cashWhoField").style.display = kind === "salary" ? "" : "none";
+      document.getElementById("cashAmountLabel").textContent = kind === "adjust" ? "Kantite ki genyen vrèman (HTG)" : "Kantite lajan (HTG)";
+      document.getElementById("cashText").placeholder = kind === "purchase" ? "Ki sa w achte?" : "";
+      document.getElementById("cashText").required = kind === "purchase";
+    };
+
+    window.saveCash = async (e) => {
+      e.preventDefault();
+      if (pending.has("cash")) return;
+      const val = id => document.getElementById(id).value;
+      const kind = val("cashKind");
+      const amount = Number(val("cashAmount"));
+      const note = kind === "salary" ? [val("cashWho"), val("cashText").trim()].filter(Boolean).join(" — ") : val("cashText").trim();
+      if (!tokenOf(currentUser())) return cashNote("Sòti epi konekte ankò.", "warn");
+      const question = kind === "adjust" ? `Mete trezò a sou ${formatHTG(amount)}?` : `Retire ${formatHTG(amount)} nan kès la (${note})?`;
+      if (!confirm(question)) return;
+      pending.add("cash");
+      applyLoading();
+      cashVersion++;
+      try {
+        if (can("cash")) {
+          const { data } = check(await supabase.rpc("treasury_add", { ...cashArgs(), p_kind: kind, p_amount: amount, p_note: note }));
+          cashVersion++;
+          showCash(data);
+        } else {
+          check(await supabase.rpc("record_purchase", { p_name: currentUser(), p_pass: tokenOf(currentUser()), p_amount: amount, p_note: note }));
+        }
+        document.getElementById("cashAmount").value = "";
+        document.getElementById("cashText").value = "";
+        cashNote("Anrejistre.", "ok");
+      } catch (err) {
+        console.error(err);
+        const m = String(err.message);
+        cashNote(m.includes("ADMIN") || m.includes("LOGIN") ? "Sòti epi konekte ankò." : m.includes("AMOUNT") ? "Kantite a pa bon." : "Pwoblèm koneksyon. Tcheke lis la anvan ou refè l.", "err");
+      } finally {
+        pending.delete("cash");
+        applyLoading();
+      }
+    };
+
+    const field = id => document.getElementById(id);
+    const itemList = () => field("itemType").value === "boisson" ? boissons : services;
+
+    function itemNote(text, type = "") {
+      field("itemNote").textContent = text;
+      field("itemNote").className = `sell-note ${type}`;
+    }
+
+    // Keep the list current without touching what is being typed
+    function fillItemList() {
+      const select = field("itemId");
+      const chosen = select.value;
+      select.replaceChildren(new Option("+ Nouvo", ""), ...itemList().map(x => new Option(x.name, String(x.id))));
+      select.value = itemList().some(x => String(x.id) === chosen) ? chosen : "";
+      // Removed from another phone: clear the form so it is not re-created by mistake
+      if (chosen && !select.value) pickItem();
+    }
+
+    window.pickItem = () => {
+      const item = itemList().find(x => String(x.id) === field("itemId").value);
+      const drink = field("itemType").value === "boisson";
+      field("itemName").value = item ? item.name : "";
+      field("itemPrice").value = item ? item.price : "";
+      field("itemStock").value = "";
+      field("itemLow").value = item && drink ? item.low_at : "";
+      field("itemStockField").style.display = drink && !item ? "" : "none";
+      field("itemLowField").style.display = drink ? "" : "none";
+      field("itemDelete").style.display = item ? "" : "none";
+      itemNote("");
+    };
+
+    window.resetItemForm = () => {
+      field("itemId").value = "";
+      fillItemList();
+      field("itemId").value = "";
+      pickItem();
+    };
+
+    window.deleteItem = async () => {
+      if (pending.has("item") || pending.has("itemDelete")) return;
+      const id = field("itemId").value;
+      const item = itemList().find(x => String(x.id) === id);
+      if (!item) return;
+      if (queue.length) return itemNote("Tann vant yo fin voye anvan.", "warn");
+      const pass = tokenOf(currentUser());
+      if (!pass) return itemNote("Sòti epi konekte ankò.", "warn");
+      if (!confirm(`Efase "${item.name}"? Vant ki deja fèt yo ap rete nan istorik la.`)) return;
+      pending.add("itemDelete");
+      applyLoading();
+      try {
+        check(await supabase.rpc("delete_item", { p_admin: currentUser(), p_pass: pass, p_type: field("itemType").value, p_id: id }));
+        await loadAll();
+        resetItemForm();
+        itemNote(`${item.name} efase.`, "ok");
+      } catch (err) {
+        console.error(err);
+        itemNote(String(err.message).includes("ADMIN") ? "Sòti epi konekte ankò." : "Nou pa ka efase l. Tcheke koneksyon an.", "err");
+      } finally {
+        pending.delete("itemDelete");
+        applyLoading();
+      }
+    };
+
+    window.saveItem = async (e) => {
+      e.preventDefault();
+      if (pending.has("item")) return;
+      const pass = tokenOf(currentUser());
+      if (!pass) return itemNote("Sòti epi konekte ankò.", "warn");
+      const number = id => field(id).value === "" ? null : Number(field(id).value);
+      const name = field("itemName").value.trim();
+      pending.add("item");
+      applyLoading();
+      itemNote("");
+      try {
+        const { data } = check(await supabase.rpc("save_item", {
+          p_admin: currentUser(), p_pass: pass, p_type: field("itemType").value, p_id: field("itemId").value || null,
+          p_name: name, p_price: number("itemPrice"), p_stock: number("itemStock"), p_low: number("itemLow")
+        }));
+        await loadAll();
+        resetItemForm();
+        itemNote(data === "new" ? `${name} ajoute.` : `${name} modifye.`, "ok");
+      } catch (err) {
+        console.error(err);
+        const m = String(err.message);
+        itemNote(m.includes("TAKEN") ? "Gen yon lòt ki gen non sa a deja." : m.includes("ADMIN") ? "Sòti epi konekte ankò."
+          : m.includes("NAME") ? "Non an pa bon." : m.includes("NUMBER") ? "Kantite a oswa pri a pa bon." : "Nou pa ka anrejistre l. Tcheke koneksyon an.", "err");
+      } finally {
+        pending.delete("item");
+        applyLoading();
+      }
+    };
+
+    async function confirmToken(pass) {
+      const { data } = check(await supabase.rpc("login", { p_name: currentUser(), p_pass: pass }));
+      if (!data) throw new Error("ADMIN");
+      setToken(currentUser(), data);
+      return data;
+    }
+
+    // Sign out if the week is over or the password was changed
+    async function checkSession() {
+      if (!currentUser()) {
+        if (document.getElementById("appScreen").style.display !== "none") logout();
+        return;
+      }
+      if (!navigator.onLine) return;
+      const name = currentUser();
+      if (!tokenOf(name)) return;
+      const { data, error } = await supabase.rpc("session_ok", { p_name: name, p_token: tokenOf(name) || "" });
+      if (!error && data === false && currentUser() === name) { setToken(name, null); logout(); }
+    }
+
+    window.saveEmployee = async (e) => {
+      e.preventDefault();
+      if (pending.has("staff")) return;
+      const val = id => document.getElementById(id).value;
+      const note = (text, type) => {
+        const el = document.getElementById("staffNote");
+        el.textContent = text;
+        el.className = `sell-note ${type}`;
+      };
+      note("", "");
+      pending.add("staff");
+      applyLoading();
+      try {
+        const name = val("staffName").trim();
+        const { data } = check(await supabase.rpc("save_employee", {
+          p_admin: currentUser(), p_admin_pass: await confirmToken(val("adminPass")), p_name: name, p_pass: val("staffPass")
+        }));
+        // Changing your own password ends your sessions: open a new one
+        if (name === currentUser()) await confirmToken(val("staffPass"));
+        e.target.reset();
+        await loadNames();
+        note(data === "new" ? `${name} ajoute.` : `Modpas ${name} chanje.`, "ok");
+      } catch (err) {
+        console.error(err);
+        const m = String(err.message);
+        note(m.includes("LOCKED") ? "Twòp move modpas. Tann 15 minit." : m.includes("HIGHER") ? "Kont sa a gen plis dwa pase pa w." : m.includes("OWNER") ? "Se Stébastien sèlman ki ka chanje modpas li." : m.includes("ADMIN") ? "Modpas pa w la pa bon." : m.includes("PASS") ? "Modpas la dwe gen omwen 6 karaktè."
+          : m.includes("NAME") ? "Non an pa bon." : "Nou pa ka anrejistre l. Tcheke koneksyon an.", "err");
+      } finally {
+        pending.delete("staff");
+        applyLoading();
+      }
+    };
+
+    window.logout = () => {
+      closeTrash();
+      cart = [];
+      renderCart();
+      closeCheckout();
+      localStorage.removeItem(SESSION_KEY);
+      clearCash();
+      
+      seen = null;
+      offlinePass = null;
+      showAuthOrApp();
+    };
+
+    window.switchTab = (name) => {
+      if (name === "vente") setTimeout(fitBottom);
+      if (name === "cash" || name === "history") loadCash();
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
+    };
+
+    window.toggleCreditMode = () => {
+      const checked = document.getElementById("isCredit").checked;
+      document.getElementById("creditClient").classList.toggle("show", checked);
+      document.getElementById("sellPreview").classList.toggle("is-credit", checked);
+      document.getElementById("sellBtn").textContent = checked ? "Mete sou kredi" : "Anrejistre";
+    };
+
+    function setSync(text, isErr = false) {
+      if (queue.length) { text = `${queue.length} vant ap tann`; isErr = false; }
+      else if (!navigator.onLine) { text = "San entènèt"; isErr = true; }
+      syncEl.textContent = text;
+      syncEl.classList.toggle("err", isErr);
+      syncEl.classList.toggle("busy", !isErr && text !== "Ajou");
+    }
+
+    function showSpinners() {
+      const box = `<div class="spin-box">${SPIN}</div>`;
+      ["boissonsGrid", "servicesGrid", "sellPickerMenu"].forEach(id => document.getElementById(id).innerHTML = box);
+      ["creditList", "activityLog"].forEach(id => document.getElementById(id).innerHTML = `<li class="spin-box">${SPIN}</li>`);
+      [["inventoryBody", 5], ["historyBody", 4]].forEach(([id, n]) =>
+        document.getElementById(id).innerHTML = `<tr><td colspan="${n}" class="spin-box">${SPIN}</td></tr>`);
+      ["dailyTotal", "creditStat", "drinksSold", "servicesLogged"].forEach(id => document.getElementById(id).innerHTML = SPIN);
+      document.getElementById("sellPickerLabel").textContent = "Ap chaje...";
+      document.getElementById("sellBtn").disabled = true;
+    }
+
+    function applyLoading() {
+      document.querySelectorAll("[data-load]").forEach(el => el.classList.toggle("is-loading", pending.has(el.dataset.load)));
+    }
+
+    function check(res, table) {
+      if (res.error) throw res.error;
+      if (table) applyChange(table, "UPDATE", res.data);
+      return res;
+    }
+
+    function applyChange(table, type, row) {
+      const list = table === "boissons" ? base.boissons : table === "services" ? base.services : base.allLogs;
+      const i = list.findIndex(x => x.id === row.id);
+      if (type === "DELETE") { if (i >= 0) list.splice(i, 1); }
+      else if (i >= 0) list[i] = row;
+      else list.push(row);
+      if (loading) again = true;
+      scheduleRender();
+    }
+
+    function scheduleRender() {
+      clearTimeout(renderTimer);
+      renderTimer = setTimeout(refresh, 60);
+    }
+
+    const QUEUE_KEY = "bat_eleg_queue";
+    const SNAP_KEY = "bat_eleg_snapshot";
+    const REJECT_KEY = "bat_eleg_rejected";
+    const readStore = (key, empty) => {
+      try { return JSON.parse(localStorage.getItem(key)) || empty; } catch { return empty; }
+    };
+    let base = { boissons: [], services: [], allLogs: [] };
+    let queue = readStore(QUEUE_KEY, []);
+    let flushing = null;
+
+    const saveQueue = () => localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+
+    // What is on screen = last server data + sales still waiting on this phone
+    function rebuild() {
+      boissons = base.boissons.map(x => ({ ...x }));
+      services = base.services.map(x => ({ ...x }));
+      allLogs = base.allLogs.slice();
+      queue.forEach(q => {
+        const item = (q.type === "boisson" ? boissons : services).find(x => String(x.id) === q.id);
+        if (item) {
+          if (q.type === "boisson") item.stock -= q.qty;
+          else item.count_today += q.qty;
+        }
+        allLogs.push({ id: `q-${q.uid}`, created_at: q.at, entry_text: q.text + " ⏳", amount_htg: q.price * q.qty, category: q.credit ? "credit" : q.type });
+      });
+      allLogs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+      const todayStart = new Date(startOfTodayISO()).getTime();
+      logs = allLogs.filter(l => new Date(l.created_at).getTime() >= todayStart);
+    }
+
+    function saveSnapshot() {
+      try { localStorage.setItem(SNAP_KEY, JSON.stringify(base)); } catch (err) { console.error(err); }
+    }
+
+    function refresh() {
+      clearTimeout(renderTimer);
+      if (!loaded) return;
+      saveSnapshot();
+      rebuild();
+      render();
+    }
+
+    function newId() {
+      if (crypto.randomUUID) return crypto.randomUUID();
+      return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c =>
+        (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
+    }
+
+    // 4 and 5. Each sale has a unique ID; the server ignores repeats
+    const TOKEN_KEY = "bat_eleg_tokens";
+    const tokenOf = name => readStore(TOKEN_KEY, {})[name];
+    function setToken(name, token) {
+      const all = readStore(TOKEN_KEY, {});
+      if (token) all[name] = token; else delete all[name];
+      localStorage.setItem(TOKEN_KEY, JSON.stringify(all));
+    }
+    const myToken = () => tokenOf(currentUser()) || "00000000-0000-0000-0000-000000000000";
+
+    function expired() {
+      setToken(currentUser(), null);
+      alert("Konekte ankò (ak entènèt) pou w kontinye.");
+      logout();
+    }
+
+    function flush() {
+      if (flushing) return flushing;
+      if (!queue.length) return Promise.resolve();
+      flushing = (async () => {
+        let resync = false;
+        const skipped = new Set();
+        let q;
+        while ((q = queue.find(x => !skipped.has(x.uid)))) {
+          // Send with the seller's own login, or else with whoever is logged in
+          const sender = tokenOf(q.actor) ? q.actor : currentUser();
+          const token = sender && tokenOf(sender);
+          if (!token) { skipped.add(q.uid); continue; }
+          let res;
+          try {
+            res = await supabase.rpc("sync_sale", {
+              p_token: token, p_uid: q.uid, p_type: q.type, p_id: q.id, p_qty: q.qty, p_credit: q.credit, p_client: q.client,
+              p_actor: q.actor, p_price: q.price, p_at: q.at
+            }).abortSignal(AbortSignal.timeout(12000));
+          } catch (err) {
+            res = { error: err };
+          }
+          if (res.error) {
+            const message = String(res.error.message);
+            if (message.includes("NO_SELL")) { skipped.add(q.uid); continue; }
+            if (message.includes("SESSION")) {
+              // Old login: that person has to log in again; the sale stays on the phone
+              if (sender === q.actor) setToken(sender, null); else skipped.add(q.uid);
+              continue;
+            }
+            if (!/NOT_FOUND|BAD_TYPE/.test(message)) break;
+            localStorage.setItem(REJECT_KEY, JSON.stringify([...readStore(REJECT_KEY, []), q]));
+            alert(`Vant sa a pa ka anrejistre, atik la pa egziste ankò: ${q.text}`);
+          }
+          const done = q.uid;
+          queue = readStore(QUEUE_KEY, []).filter(x => x.uid !== done);
+          saveQueue();
+          if (res.data && res.data.duplicate) resync = true;
+          else if (res.data) {
+            applyChange(res.data.table, "UPDATE", res.data.item);
+            applyChange("activity_logs", "UPDATE", res.data.log);
+          }
+          setSync("Ajou");
+          refresh();
+        }
+        setSync(navigator.onLine ? "Ajou" : "San entènèt");
+        return resync;
+      })().then(resync => { flushing = null; if (resync) loadAll(); }, err => { flushing = null; console.error(err); });
+      return flushing;
+    }
+
+    window.addEventListener("online", () => flush().then(() => { if (currentUser()) loadAll(); }));
+    window.addEventListener("offline", () => setSync("San entènèt"));
+    window.addEventListener("storage", e => {
+      if (e.key === QUEUE_KEY) { queue = readStore(QUEUE_KEY, []); refresh(); }
+    });
+    setInterval(flush, 15000);
+
+    // Offline login: only a scrambled copy of the password is kept on the phone
+    const LOGIN_KEY = "bat_eleg_logins";
+    const NAMES_KEY = "bat_eleg_names";
+    async function scramble(pass, salt) {
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: new TextEncoder().encode(salt), iterations: 100000, hash: "SHA-256" }, key, 256);
+      return Array.from(new Uint8Array(bits), b => b.toString(16).padStart(2, "0")).join("");
+    }
+    async function rememberLogin(user, pass, ok) {
+      const all = readStore(LOGIN_KEY, {});
+      if (ok) {
+        const salt = newId();
+        all[user] = { salt, hash: await scramble(pass, salt) };
+      } else delete all[user];
+      localStorage.setItem(LOGIN_KEY, JSON.stringify(all));
+    }
+
+    // The sale is stored on the phone first, then sent
+    function sell(type, id, qty, credit = false, client = "") {
+      if (!can("sell")) { alert("Ou pa gen otorizasyon pou vann."); return null; }
+      const item = (type === "boisson" ? boissons : services).find(x => String(x.id) === String(id));
+      if (!item) return null;
+      const actor = currentUser() || "Anplwaye";
+      const text = credit
+        ? `KREDI: ${qty} × ${item.name} — ${client || "Kliyan"} (${actor})`
+        : (type === "boisson" ? `Vann ${qty} × ${item.name} (${actor})` : `Sèvis: ${qty} × ${item.name} (${actor})`);
+      const sale = { uid: newId(), type, id: String(id), qty, credit, client, actor, price: Number(item.price), at: new Date().toISOString(), text };
+      queue = [...readStore(QUEUE_KEY, []), sale];
+      try {
+        saveQueue();
+      } catch (err) {
+        queue.pop();
+        alert("Telefòn nan pa ka anrejistre vant lan. Fè espas epi eseye ankò.");
+        return null;
+      }
+      setSync("Ajou");
+      refresh();
+      flush();
+      return sale;
+    }
+
+    // One write at a time, with a spinner on whatever was tapped
+    async function act(key, task) {
+      if (busy) return;
+      busy = true;
+      pending.add(key);
+      applyLoading();
+      setSync("Ap anrejistre");
+      try {
+        await task();
+        setSync("Ajou");
+      } catch (err) {
+        console.error(err);
+        await loadAll();
+        setSync("Erè", true);
+        if (String(err.message).includes("SESSION")) return expired();
+        alert(String(err.message).includes("STOCK") ? "Pa gen ase nan stòk." : "Gen yon pwoblèm koneksyon. Tcheke Istorik la anvan ou refè l.");
+      } finally {
+        busy = false;
+        pending.delete(key);
+        applyLoading();
+      }
+    }
+
+    function setNote(text, type = "") {
+      const el = document.getElementById("sellNote");
+      el.textContent = text;
+      el.className = "sell-note" + (type ? ` ${type}` : "");
+    }
+
+    function dat(d) {
+      const mwa = ["janv.", "fevr.", "mas", "avr.", "me", "jen", "jiyè", "out", "sept.", "okt.", "nov.", "des."];
+      return `${d.getDate()} ${mwa[d.getMonth()]}`;
+    }
+
+    const qtyOf = l => Number((String(l.entry_text).match(/(\d+) ×/) || [0, 1])[1]);
+    const units = (list, category) => list.filter(l => l.category === category).reduce((n, l) => n + qtyOf(l), 0);
+
+    function formatHTG(amount) {
+      return `${Number(amount || 0).toLocaleString()} HTG`;
+    }
+
+    function startOfTodayISO() {
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      return now.toISOString();
+    }
+
+    function dateKey(iso) {
+      const d = new Date(iso);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function getStatus(item) {
+      if (item.stock <= 0) return { label: "Fini", cls: "out" };
+      if (item.stock <= item.low_at) return { label: "Prèske fini", cls: "low" };
+      return { label: "Bon", cls: "ok" };
+    }
+
+    function getSelectedSaleItem() {
+      const val = document.getElementById("sellSelect").value;
+      if (!val) return null;
+      const [type, id] = val.split(":");
+      const item = type === "boisson"
+        ? boissons.find(b => b.id === id)
+        : services.find(s => s.id === id);
+      return item ? { type, item } : null;
+    }
+
+    window.updateSalePreview = () => {
+      const qty = Math.max(1, parseInt(document.getElementById("sellQty").value, 10) || 1);
+      const sel = getSelectedSaleItem();
+      const preview = document.getElementById("sellPreview");
+      const btn = document.getElementById("sellBtn");
+      if (!sel) { preview.textContent = "0 HTG"; btn.disabled = true; return; }
+      preview.textContent = formatHTG(sel.item.price * qty);
+      if (sel.type === "boisson" && sel.item.stock < qty) {
+        btn.disabled = true;
+        setNote(`Pa gen ase nan stòk (rete ${sel.item.stock}).`, "err");
+      } else {
+        btn.disabled = false;
+        setNote("");
+      }
+    };
+
+    window.submitSale = async (event) => {
+      event.preventDefault();
+      if (busy) return;
+      const sel = getSelectedSaleItem();
+      const qty = Math.max(1, parseInt(document.getElementById("sellQty").value, 10) || 1);
+      const isCredit = document.getElementById("isCredit").checked;
+      const client = document.getElementById("creditClient").value.trim() || "Kliyan";
+      if (!sel) return;
+
+      const { type, item } = sel;
+      const total = Number(item.price) * qty;
+      if (type === "boisson" && item.stock < qty) return setNote("Pa gen ase nan stòk.", "err");
+
+      const actor = currentUser() || "Anplwaye";
+      const category = isCredit ? "credit" : type;
+      const entryText = isCredit
+        ? `KREDI: ${qty} × ${item.name} — ${client} (${actor})`
+        : (type === "boisson" ? `Vann ${qty} × ${item.name} (${actor})` : `Sèvis: ${qty} × ${item.name} (${actor})`);
+
+      const sale = sell(type, item.id, qty, isCredit, client);
+      if (!sale) return;
+      document.getElementById("sellQty").value = 1;
+      document.getElementById("creditClient").value = "";
+      setNote(isCredit ? `Kredi: ${client} (${formatHTG(total)})` : `OK: ${qty} × ${item.name} (+${formatHTG(total)})`, isCredit ? "warn" : "ok");
+    };
+
+    window.markCreditPaid = async (id, entryText) => {
+      if (!can("credit")) return alert("Ou pa gen otorizasyon pou sa.");
+      if (String(id).startsWith("q-")) return alert("Tann vant lan fin voye.");
+      if (busy) return;
+      if (!confirm("Èske kliyan an peye kredi sa a vre?")) return;
+      await act(`pay:${id}`, async () => {
+        const cleaned = entryText.replace(/^KREDI:\s*/i, "PEYE: ");
+        check(await supabase.rpc("pay_credit", { p_token: myToken(), p_id: String(id) }), "activity_logs");
+        refresh();
+      });
+    };
+
+    async function loadAll() {
+      if (loading) { again = true; return loading; }
+      loading = (async () => {
+        do { again = false; await fetchAll(); } while (again);
+      })();
+      try { await loading; } finally { loading = null; }
+    }
+
+    async function fetchAll() {
+      try {
+        let token = currentUser() && tokenOf(currentUser());
+        if (!token && navigator.onLine && offlinePass && offlinePass.user === currentUser()) {
+          const res = await supabase.rpc("login", { p_name: offlinePass.user, p_pass: offlinePass.pass });
+          if (res.error) throw res.error;
+          offlinePass = null;
+          token = res.data;
+          if (token) { setToken(currentUser(), token); flush(); loadPerms(); }
+        }
+        if (!token) {
+          // Logged in without internet: a real login is needed to read the data
+          if (currentUser() && navigator.onLine) expired();
+          return;
+        }
+        const version = await supabase.rpc("data_version", { p_token: token });
+        if (version.error) throw version.error;
+        const res = await supabase.rpc("app_data", { p_token: token });
+        if (res.error) throw res.error;
+        seen = version.data;
+
+        base = { boissons: res.data.boissons, services: res.data.services, allLogs: res.data.logs };
+        loaded = true;
+        setSync("Ajou");
+        refresh();
+      } catch (err) {
+        console.error(err);
+        if (String(err.message).includes("SESSION")) return expired();
+        setSync("Erè", true);
+        if (!loaded) {
+          ["boissonsGrid", "servicesGrid"].forEach(id => document.getElementById(id).innerHTML =
+            '<div class="spin-box">Nou pa ka chaje enfòmasyon yo. <button class="btn-reset" onclick="retryLoad()">Eseye ankò</button></div>');
+        }
+      }
+    }
+
+    window.retryLoad = () => { showSpinners(); setSync("Ap konekte"); loadAll(); };
+
+    let confirming = null;
+
+    const confirmItem = () => confirming && (confirming.type === "boisson" ? boissons : services).find(x => String(x.id) === String(confirming.id));
+
+    window.updateConfirmTotal = (fix = false) => {
+      const item = confirmItem();
+      if (!item) return;
+      const input = document.getElementById("confirmQty");
+      // A drink cannot be sold beyond its stock
+      const max = confirming.type === "boisson" ? Math.max(1, item.stock - inCart("boisson", item.id)) : 999;
+      let qty = Math.floor(Number(input.value)) || 0;
+      if (qty > max || (fix && qty < 1)) {
+        qty = Math.min(max, Math.max(1, qty));
+        input.value = qty;
+      }
+      const shown = Math.max(1, qty);
+      document.getElementById("confirmPrice").textContent = `${shown} × ${formatHTG(item.price)} = ${formatHTG(item.price * shown)}`;
+      document.getElementById("confirmMinus").disabled = shown <= 1;
+      document.getElementById("confirmPlus").disabled = shown >= max;
+    };
+
+    window.stepQty = step => {
+      const input = document.getElementById("confirmQty");
+      input.value = Math.max(1, (Math.floor(Number(input.value)) || 1) + step);
+      updateConfirmTotal(true);
+    };
+
+    let cart = [];
+    const findItem = (type, id) => (type === "boisson" ? boissons : services).find(x => String(x.id) === String(id));
+    const inCart = (type, id) => cart.filter(c => c.type === type && c.id === String(id)).reduce((n, c) => n + c.qty, 0);
+    const cartLines = () => cart.map(c => ({ ...c, item: findItem(c.type, c.id) })).filter(c => c.item);
+    const cartSum = () => cartLines().reduce((n, c) => n + c.item.price * c.qty, 0);
+
+    // Leave room so the fixed window never hides the last items
+    window.fitBottom = () => {
+      const box = document.querySelector(".mini-history");
+      if (box.offsetHeight) document.getElementById("tab-vente").style.paddingBottom = `${box.offsetHeight + 12}px`;
+    };
+
+    function renderCart() {
+      const bar = document.getElementById("cartBar");
+      const lines = cartLines();
+      cart = lines.map(({ type, id, qty }) => ({ type, id, qty }));
+      bar.replaceChildren();
+      if (lines.length) {
+        const list = document.createElement("ul");
+        list.className = "log-list";
+        list.append(...lines.map((c, i) => {
+          const li = document.createElement("li");
+          const text = document.createElement("span");
+          const right = document.createElement("span");
+          const remove = document.createElement("button");
+          text.textContent = `${c.qty} × ${c.item.name}`;
+          right.className = "log-right";
+          right.textContent = formatHTG(c.item.price * c.qty);
+          remove.type = "button";
+          remove.className = "btn-reset";
+          remove.textContent = "✕";
+          remove.setAttribute("aria-label", `Retire ${c.item.name}`);
+          remove.onclick = () => { cart.splice(i, 1); renderCart(); };
+          right.append(remove);
+          li.append(text, right);
+          return li;
+        }));
+        const actions = document.createElement("div");
+        const pay = document.createElement("button");
+        const empty = document.createElement("button");
+        actions.className = "cart-actions";
+        pay.type = empty.type = "button";
+        pay.className = "install-primary";
+        pay.textContent = `Vann tout · ${formatHTG(cartSum())}`;
+        pay.onclick = openCheckout;
+        empty.className = "btn-reset";
+        empty.textContent = "Vide";
+        empty.onclick = () => { if (confirm("Vide panye a?")) { cart = []; renderCart(); } };
+        actions.append(pay, empty);
+        bar.append(list, actions);
+      }
+      fitBottom();
+    }
+
+    window.addToCart = () => {
+      if (!confirming) return;
+      updateConfirmTotal(true);
+      const { type, id } = confirming;
+      const qty = Number(document.getElementById("confirmQty").value);
+      const line = cart.find(c => c.type === type && c.id === String(id));
+      if (line) line.qty += qty;
+      else cart.push({ type, id: String(id), qty });
+      closeConfirm();
+      renderCart();
+    };
+
+    function openCheckout() {
+      if (!cart.length) return;
+      document.getElementById("cartTotal").textContent = formatHTG(cartSum());
+      document.getElementById("cartSummary").textContent = cartLines().map(c => `${c.qty} × ${c.item.name}`).join(", ");
+      document.getElementById("cartCredit").checked = false;
+      document.getElementById("cartClient").value = "";
+      toggleCartCredit();
+      document.getElementById("cartModal").classList.add("show");
+    }
+
+    window.toggleCartCredit = () => {
+      const credit = document.getElementById("cartCredit").checked;
+      const client = document.getElementById("cartClient");
+      client.classList.toggle("show", credit);
+      client.required = credit;
+    };
+
+    window.closeCheckout = () => document.getElementById("cartModal").classList.remove("show");
+
+    window.checkout = e => {
+      e.preventDefault();
+      const credit = document.getElementById("cartCredit").checked;
+      const client = document.getElementById("cartClient").value.trim();
+      if (credit && !client) return document.getElementById("cartClient").focus();
+      const short = cartLines().find(c => c.type === "boisson" && c.item.stock < c.qty);
+      if (short) return alert(`Pa gen ase ${short.item.name} nan stòk.`);
+      closeCheckout();
+      // Each item is saved as its own sale, so one can be cancelled alone
+      for (const line of cartLines()) {
+        if (!sell(line.type, line.id, line.qty, credit, client)) break;
+        cart = cart.filter(c => !(c.type === line.type && c.id === line.id));
+      }
+      renderCart();
+    };
+
+    function openConfirm(type, item) {
+      if (!item || busy) return;
+      if (type === "boisson" && item.stock - inCart(type, item.id) <= 0) return alert("Tout sa ki nan stòk la deja nan panye a.");
+      confirming = { type, id: item.id };
+      document.getElementById("confirmName").textContent = item.name;
+      document.getElementById("confirmQty").value = 1;
+      updateConfirmTotal();
+      document.getElementById("confirmCredit").checked = false;
+      document.getElementById("confirmClient").value = "";
+      toggleConfirmCredit();
+      document.getElementById("confirmModal").classList.add("show");
+    }
+
+    window.toggleConfirmCredit = () => {
+      const credit = document.getElementById("confirmCredit").checked;
+      const client = document.getElementById("confirmClient");
+      client.classList.toggle("show", credit);
+      client.required = credit;
+      document.getElementById("confirmBtn").textContent = credit ? "Mete sou kredi" : "Konfime";
+    };
+
+    window.closeConfirm = () => {
+      if (pending.has("confirm")) return;
+      confirming = null;
+      document.getElementById("confirmModal").classList.remove("show");
+    };
+
+    window.confirmSale = async (e) => {
+      e.preventDefault();
+      if (!confirming || busy) return;
+      const { type, id } = confirming;
+      const credit = document.getElementById("confirmCredit").checked;
+      const client = document.getElementById("confirmClient").value.trim();
+      if (credit && !client) return document.getElementById("confirmClient").focus();
+      updateConfirmTotal(true);
+      const qty = Number(document.getElementById("confirmQty").value);
+      if (type === "boisson" && confirmItem() && confirmItem().stock - inCart(type, id) < qty) return alert("Pa gen ase nan stòk.");
+      const item = confirmItem();
+      if (sell(type, id, qty, credit, client) && item) done(`✓ ${qty} × ${item.name}`);
+      closeConfirm();
+    };
+
+    let toastTimer = null;
+    function done(text) {
+      const el = document.getElementById("toast");
+      el.textContent = text;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    window.sellDrink = (id) => {
+      const item = boissons.find(b => b.id === id);
+      if (item && item.stock > 0) openConfirm("boisson", item);
+    };
+
+    window.logService = (id) => openConfirm("service", services.find(s => s.id === id));
+
+    async function saveStock(id, stock) {
+      if (queue.length) { alert("Tann vant yo fin voye anvan ou chanje stòk la."); render(); return; }
+      await act(`stock:${id}`, async () => {
+        check(await supabase.rpc("set_stock", { p_token: myToken(), p_id: String(id), p_stock: stock }), "boissons");
+        refresh();
+      });
+    }
+
+    window.adjustStock = async (id, delta) => {
+      if (!can("stock")) return;
+      const item = boissons.find(b => b.id === id);
+      if (item) await saveStock(id, Math.max(0, item.stock + delta));
+    };
+
+    window.setStock = async (input, id) => {
+      if (!can("stock")) return;
+      const item = boissons.find(b => b.id === id);
+      if (!item) return;
+      const value = input.value.trim();
+      input.blur();
+      if (busy || !/^\d+$/.test(value)) { input.value = item.stock; return; }
+      if (Number(value) !== item.stock) await saveStock(id, Number(value));
+    };
+
+    // Apply updates that arrived while someone was typing a quantity
+    window.stockBlur = () => setTimeout(() => {
+      if (stockStale && !document.activeElement.classList.contains("stock-input")) render();
+    }, 300);
+
+    window.updatePrice = async (id, table, value) => {
+      if (!can("price")) return;
+      const parsed = Math.max(0, parseInt(value, 10) || 0);
+      await act(`price:${id}`, async () => {
+        check(await supabase.rpc("set_price", { p_token: myToken(), p_type: table === "boissons" ? "boisson" : "service", p_id: String(id), p_price: parsed }), table);
+        refresh();
+      });
+    };
+
+    let cancelling = null;
+
+    window.cancelSale = (id) => {
+      if (!can("cancel")) return;
+      const log = allLogs.find(l => String(l.id) === String(id));
+      if (!log) return;
+      cancelling = String(id);
+      document.getElementById("cancelText").textContent = `${log.entry_text} · ${formatHTG(log.amount_htg)}`;
+      document.getElementById("cancelReason").value = "";
+      document.getElementById("cancelErr").textContent = "";
+      document.getElementById("cancelModal").classList.add("show");
+    };
+
+    window.closeCancel = () => {
+      if (pending.has("cancel")) return;
+      document.getElementById("cancelModal").classList.remove("show");
+    };
+
+    window.confirmCancel = async (e) => {
+      e.preventDefault();
+      const reason = document.getElementById("cancelReason").value.trim();
+      const errEl = document.getElementById("cancelErr");
+      if (pending.has("cancel")) return;
+      pending.add("cancel");
+      applyLoading();
+      errEl.textContent = "";
+      try {
+        check(await supabase.rpc("cancel_sale", { p_token: myToken(), p_id: cancelling, p_reason: reason }), "activity_logs");
+        document.getElementById("cancelModal").classList.remove("show");
+        await loadAll();
+      } catch (err) {
+        console.error(err);
+        const m = String(err.message);
+        errEl.textContent = m.includes("SESSION") ? "Sòti epi konekte ankò."
+          : m.includes("DENIED") ? "Se admin sèlman ki ka anile."
+          : "Erè: " + m;
+      } finally {
+        pending.delete("cancel");
+        applyLoading();
+      }
+    };
+
+    function cancelButton(l) {
+      if (!can("cancel") || l.category === "cancelled" || String(l.id).startsWith("q-")) return "";
+      return `<button class="btn-reset" data-load="cancel:${l.id}" onclick="cancelSale('${l.id}')">Anile</button>`;
+    }
+
+    window.downloadBackup = async () => {
+      if (pending.has("backup")) return;
+      pending.add("backup");
+      applyLoading();
+      try {
+        const { data } = check(await supabase.rpc("export_backup", { p_token: myToken() }));
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" }));
+        link.download = `dachbod-backup-${dateKey(new Date())}.json`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+      } catch (err) {
+        console.error(err);
+        if (String(err.message).includes("SESSION")) return expired();
+        alert("Nou pa ka telechaje kopi a. Tcheke koneksyon an.");
+      } finally {
+        pending.delete("backup");
+        applyLoading();
+      }
+    };
+
+    let wipeKind = "sales";
+    window.openWipe = (kind = "sales") => {
+      if (currentUser() !== OWNER) return;
+      wipeKind = kind;
+      document.getElementById("wipeTitle").textContent = kind === "cash" ? "Efase istorik trezò a?" : "Efase tout istorik la?";
+      document.getElementById("wipeInfo").textContent = kind === "cash"
+        ? "Lis mouvman trezò a ak lis acha yo ap ale nan korbèy. Kantite lajan ki nan trezò a ap rete menm jan."
+        : "Tout vant ak sèvis yo ap ale nan korbèy, pou tout jou. Kredi ki poko peye yo ak trezò a ap rete.";
+      document.getElementById("wipePass").value = "";
+      document.getElementById("wipeErr").textContent = "";
+      document.getElementById("wipeModal").classList.add("show");
+    };
+
+    window.closeWipe = () => {
+      if (pending.has("wipe")) return;
+      document.getElementById("wipeModal").classList.remove("show");
+    };
+
+    window.confirmWipe = async (e) => {
+      e.preventDefault();
+      if (pending.has("wipe") || currentUser() !== OWNER) return;
+      const errEl = document.getElementById("wipeErr");
+      if (queue.length) { errEl.textContent = "Tann vant yo fin voye anvan."; return; }
+      pending.add("wipe");
+      applyLoading();
+      errEl.textContent = "";
+      try {
+        const token = await confirmToken(document.getElementById("wipePass").value);
+        check(await supabase.rpc(wipeKind === "cash" ? "delete_treasury_history" : "delete_history", { p_token: token }));
+        document.getElementById("wipeModal").classList.remove("show");
+        await loadAll();
+        loadCash();
+      } catch (err) {
+        console.error(err);
+        const m = String(err.message);
+        errEl.textContent = m.includes("LOCKED") ? "Twòp move modpas. Tann 15 minit." : m.includes("ADMIN") ? "Modpas pa w la pa bon." : "Erè: " + m;
+      } finally {
+        pending.delete("wipe");
+        applyLoading();
+      }
+    };
+
+    let trashBusy = false;
+    const trashError = err => {
+      const m = String(err.message);
+      return m.includes("LOCKED") ? "Twòp move modpas. Tann 15 minit." : m.includes("ADMIN") ? "Modpas pa w la pa bon." : m.includes("SESSION") ? "Sòti epi konekte ankò." : "Erè: " + m;
+    };
+    const smallButton = (label, onclick, danger) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn-reset";
+      b.textContent = label;
+      if (danger) b.style.color = b.style.borderColor = "var(--err)";
+      b.onclick = onclick;
+      return b;
+    };
+
+    function trashRows(kind, rows, total) {
+      document.getElementById(`trashCount-${kind}`).textContent = `(${total})`;
+      const items = rows.map(r => {
+        const li = document.createElement("li");
+        const text = document.createElement("span");
+        const right = document.createElement("span");
+        const d = kind === "cash" ? r : r.data;
+        const amount = kind === "cash" ? d.amount : d.amount_htg;
+        const what = kind === "cash" ? `${d.note}${d.actor ? ` (${d.actor})` : ""}` : d.entry_text;
+        text.textContent = `${dat(new Date(d.created_at))} · ${what} · ${formatHTG(amount)}`;
+        right.className = "log-right";
+        right.append(
+          smallButton("Remèt", () => trashDo("restore", kind, r.id)),
+          smallButton("Efase nèt", () => trashDo("purge", kind, r.id), true));
+        li.append(text, right);
+        return li;
+      });
+      if (!items.length) {
+        const li = document.createElement("li");
+        li.textContent = "Vid.";
+        items.push(li);
+      }
+      document.getElementById(`trashList-${kind}`).replaceChildren(...items);
+    }
+
+    async function loadTrash() {
+      const { data } = check(await supabase.rpc("trash_list", { p_token: myToken() }));
+      trashRows("cash", data.cash, data.cash_total);
+      trashRows("sale", data.sale, data.sale_total);
+    }
+
+    window.openTrash = async () => {
+      if (currentUser() !== OWNER) return;
+      const errEl = document.getElementById("trashErr");
+      document.getElementById("trashPass").value = "";
+      ["cash", "sale"].forEach(k => { document.getElementById(`trashList-${k}`).replaceChildren(); document.getElementById(`trashCount-${k}`).textContent = ""; });
+      errEl.textContent = "Ap chaje...";
+      document.getElementById("trashModal").classList.add("show");
+      try {
+        await loadTrash();
+        errEl.textContent = "";
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = trashError(err);
+      }
+    };
+
+    window.closeTrash = () => document.getElementById("trashModal").classList.remove("show");
+
+    window.trashDo = async (action, kind, id = null) => {
+      if (trashBusy || currentUser() !== OWNER) return;
+      const errEl = document.getElementById("trashErr");
+      const pass = document.getElementById("trashPass").value;
+      if (queue.length) { errEl.textContent = "Tann vant yo fin voye anvan."; return; }
+      if (action === "purge") {
+        if (!pass) { errEl.textContent = "Mete modpas ou anvan."; document.getElementById("trashPass").focus(); return; }
+        if (!confirm(id === null ? "Efase tout nèt? Ou p ap ka jwenn yo ankò." : "Efase l nèt? Ou p ap ka jwenn li ankò.")) return;
+      }
+      trashBusy = true;
+      errEl.textContent = "Ap travay...";
+      try {
+        const token = action === "purge" ? await confirmToken(pass) : myToken();
+        check(await supabase.rpc("trash_do", { p_token: token, p_action: action, p_kind: kind, p_id: id === null ? null : String(id) }));
+        await loadTrash();
+        await loadAll();
+        loadCash();
+        errEl.textContent = "";
+      } catch (err) {
+        console.error(err);
+        errEl.textContent = trashError(err);
+      } finally {
+        trashBusy = false;
+      }
+    };
+
+    // Move one entry to the korbèy
+    window.toTrash = async (kind, id) => {
+      if (trashBusy || currentUser() !== OWNER) return;
+      if (!confirm(kind === "cash" ? "Mete l nan korbèy? Kantite lajan nan trezò a pa chanje." : "Mete l nan korbèy? Lajan ak stòk pa chanje (pou sa, sèvi ak Anile).")) return;
+      trashBusy = true;
+      try {
+        check(await supabase.rpc("trash_do", { p_token: myToken(), p_action: "add", p_kind: kind, p_id: String(id) }));
+        await loadAll();
+        loadCash();
+      } catch (err) {
+        console.error(err);
+        alert(trashError(err));
+      } finally {
+        trashBusy = false;
+      }
+    };
+
+    window.sendRecap = async () => {
+      if (pending.has("recap")) return;
+      pending.add("recap");
+      applyLoading();
+      try {
+        const { data } = check(can("cash") && tokenOf(currentUser())
+          ? await supabase.rpc("daily_recap_admin", cashArgs())
+          : await supabase.rpc("my_recap", { p_token: myToken() }));
+        location.href = "https://wa.me/?text=" + encodeURIComponent(data);
+      } catch (err) {
+        console.error(err);
+        alert("Nou pa ka prepare rezime a. Tcheke koneksyon an.");
+      } finally {
+        pending.delete("recap");
+        applyLoading();
+      }
+    };
+
+    window.resetDay = async () => {
+      if (busy || !can("reset")) return;
+      if (queue.length) return alert("Tann vant yo fin voye anvan.");
+      if (!confirm("Efase sa ki fèt jodi a epi remèt sèvis yo a 0? Kredi ki poko peye yo ap rete.")) return;
+      await act("reset", async () => {
+        check(await supabase.rpc("reset_day", { p_token: myToken() }));
+        await loadAll();
+      });
+    };
+
+    let saleKind = "boisson";
+    window.setSaleKind = (kind) => {
+      saleKind = kind;
+      ["boisson", "service"].forEach(k => document.getElementById(`kind-${k}`).classList.toggle("active", k === kind));
+      document.getElementById("sellLabel").textContent = kind === "boisson" ? "Atik" : "Sèvis";
+      document.getElementById("sellSelect").value = "";
+      document.getElementById("sellQty").value = 1;
+      setNote("");
+      closeSellPicker();
+      if (loaded) render();
+    };
+
+    function render() {
+      const sellSelect = document.getElementById("sellSelect");
+      const menu = document.getElementById("sellPickerMenu");
+      fillItemList();
+      const allOpts = [
+        ...boissons.map(b => ({ val: `boisson:${b.id}`, name: b.name, meta: `${b.price} HTG · ${b.stock}`, disabled: b.stock <= 0, group: "Bwason" })),
+        ...services.map(s => ({ val: `service:${s.id}`, name: s.name, meta: `${s.price} HTG`, disabled: false, group: "Sèvis" }))
+      ];
+      const kindOpts = allOpts.filter(o => o.val.startsWith(saleKind + ":"));
+      let chosen = kindOpts.find(o => o.val === sellSelect.value && !o.disabled) || kindOpts.find(o => !o.disabled);
+      sellSelect.value = chosen ? chosen.val : "";
+      document.getElementById("sellPickerLabel").textContent = chosen ? `${chosen.name} — ${chosen.meta}` : "Pa gen atik";
+
+      const renderGroup = (grp) => {
+        const items = allOpts.filter(o => o.group === grp);
+        if (!items.length) return "";
+        return `<div class="picker-group">${grp}</div>` + items.map(o => `
+          <button type="button" class="picker-opt ${o.val === sellSelect.value ? "selected" : ""}" ${o.disabled ? "disabled" : ""} onclick="selectSellItem('${o.val}')">
+            <span>${o.name}</span>
+            <span class="picker-meta">${o.meta}</span>
+          </button>
+        `).join("");
+      };
+      menu.innerHTML = renderGroup(saleKind === "boisson" ? "Bwason" : "Sèvis");
+      updateSalePreview();
+
+      document.getElementById("boissonsGrid").innerHTML = boissons.map(item => `
+        <button class="item-btn" ${item.stock <= 0 ? "disabled" : ""} data-load="drink:${item.id}" onclick="sellDrink('${item.id}')">
+          <div class="item-row-top"><span class="name">${item.name}</span><span class="price">${item.price}</span></div>
+          <span class="meta">Stòk: ${item.stock}</span>
+        </button>
+      `).join("");
+
+      document.getElementById("servicesGrid").innerHTML = services.map(svc => `
+        <button class="item-btn" data-load="svc:${svc.id}" onclick="logService('${svc.id}')">
+          <div class="item-row-top"><span class="name">${svc.name}</span><span class="price">${svc.price}</span></div>
+          <span class="meta">Jodi a: ${svc.count_today}</span>
+        </button>
+      `).join("");
+
+      // Don't rebuild the table under someone's keyboard
+      stockStale = document.activeElement.classList.contains("stock-input");
+      if (!stockStale) document.getElementById("inventoryBody").innerHTML =
+        boissons.map(item => {
+          const st = getStatus(item);
+          return `<tr>
+            <td>${item.name}</td><td>Bwason</td>
+            <td data-load="price:${item.id}"><input ${priceLock()} class="price-input" type="number" min="0" value="${item.price}" onchange="updatePrice('${item.id}', 'boissons', this.value)" /></td>
+            <td><span class="badge ${st.cls}">${st.label}</span></td>
+            <td data-load="stock:${item.id}"><div class="qty-controls">
+              <button ${stockLock()} class="qty-btn" onclick="adjustStock('${item.id}', -1)">−</button>
+              <input ${stockLock()} class="price-input stock-input" type="number" inputmode="numeric" min="0" step="1" value="${item.stock}" aria-label="Kantite ${item.name}" onfocus="this.select()" onkeydown="if (event.key === 'Enter') this.blur()" onchange="setStock(this, '${item.id}')" onblur="stockBlur()" />
+              <button ${stockLock()} class="qty-btn" onclick="adjustStock('${item.id}', 1)">+</button>
+            </div></td>
+          </tr>`;
+        }).join("") +
+        services.map(svc => `<tr>
+          <td>${svc.name}</td><td>Sèvis</td>
+          <td data-load="price:${svc.id}"><input ${priceLock()} class="price-input" type="number" min="0" value="${svc.price}" onchange="updatePrice('${svc.id}', 'services', this.value)" /></td>
+          <td><span class="badge ok">Bon</span></td>
+          <td>${svc.count_today}</td>
+        </tr>`).join("");
+
+      const credits = allLogs.filter(l => l.category === "credit");
+      const creditTotal = credits.reduce((s, l) => s + Number(l.amount_htg || 0), 0);
+      document.getElementById("creditBadge").textContent = credits.length;
+      document.getElementById("creditStat").textContent = `${credits.length} · ${creditTotal.toLocaleString()} HTG`;
+      document.getElementById("creditSummary").textContent = `${credits.length} kredi · ${formatHTG(creditTotal)}`;
+
+      const creditList = document.getElementById("creditList");
+      creditList.innerHTML = credits.length
+        ? credits.map(c => {
+            const safeText = String(c.entry_text || "").replace(/'/g, "\\'");
+            const dt = dat(new Date(c.created_at));
+            return `<li>
+              <span>${c.entry_text} <span class="time">(${dt})</span></span>
+              <span class="log-right">
+                <span class="log-amount credit">${formatHTG(c.amount_htg)}</span>
+                <button class="btn-pay" data-load="pay:${c.id}" onclick="markCreditPaid('${c.id}', '${safeText}')">Li peye</button>${cancelButton(c)}
+              </span>
+            </li>`;
+          }).join("")
+        : `<li style="color: var(--muted);">Pa gen okenn kredi pou kounye a.</li>`;
+
+      const dailyPaid = logs.filter(l => !["reset", "credit", "cancelled"].includes(l.category));
+      const dailyTotal = dailyPaid.reduce((s, l) => s + Number(l.amount_htg || 0), 0);
+      document.getElementById("dailyTotal").textContent = formatHTG(dailyTotal);
+      document.getElementById("drinksSold").textContent = units(logs, "boisson");
+      document.getElementById("servicesLogged").textContent = units(logs, "service");
+
+      const byDay = {};
+      allLogs.forEach(l => {
+        if (["reset", "credit", "cancelled"].includes(l.category)) return;
+        const k = dateKey(l.created_at);
+        if (!byDay[k]) byDay[k] = { drinks: 0, services: 0, total: 0 };
+        if (l.category === "boisson") byDay[k].drinks += qtyOf(l);
+        if (l.category === "service") byDay[k].services += qtyOf(l);
+        byDay[k].total += Number(l.amount_htg || 0);
+      });
+      const dayKeys = Object.keys(byDay).sort((a, b) => b.localeCompare(a));
+      document.getElementById("historyBody").innerHTML = dayKeys.length
+        ? dayKeys.map(k => {
+            const r = byDay[k];
+            const label = dat(new Date(k + "T12:00:00"));
+            return `<tr><td>${label}</td><td>${r.drinks}</td><td>${r.services}</td><td><span class="log-amount">${formatHTG(r.total)}</span></td></tr>`;
+          }).join("")
+        : `<tr><td colspan="4" style="color: var(--muted);">Poko gen istorik.</td></tr>`;
+
+      const ul = document.getElementById("activityLog");
+      ul.innerHTML = logs.length
+        ? logs.map(l => `<li><span>${l.entry_text}</span><span class="log-right"><span class="log-amount ${l.category === 'credit' ? 'credit' : ''}">${l.category === 'credit' || l.category === 'cancelled' ? '' : '+'}${formatHTG(l.amount_htg)}</span><span class="time">${new Date(l.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>${cancelButton(l)}${currentUser() === OWNER && l.category !== "credit" && !String(l.id).startsWith("q-") ? `<button class="btn-reset" data-trash onclick="toTrash('sale','${l.id}')">Korbèy</button>` : ""}</span></li>`).join("")
+        : `<li style="color: var(--muted);">Poko gen anyen ki fèt jodi a.</li>`;
+      document.getElementById("miniLog").innerHTML = ul.innerHTML;
+      document.querySelectorAll("#miniLog [data-trash]").forEach(b => b.remove());
+      renderCart();
+      applyLoading();
+    }
+
+    // Ask every few seconds whether anything changed, and reload only then
+    let seen = null;
+    let offlinePass = null; // memory only, never saved
+    let ping = null;
+    function startRealtime() {
+      if (channel) return;
+      channel = supabase.channel("shop")
+        .on("broadcast", { event: "changed" }, () => {
+          clearTimeout(ping);
+          ping = setTimeout(() => { if (currentUser()) loadAll(); }, 300);
+        })
+        .subscribe(status => { if (status === "SUBSCRIBED" && loaded) loadAll(); });
+      setInterval(async () => {
+        const token = currentUser() && tokenOf(currentUser());
+        if (document.hidden || !navigator.onLine) return;
+        if (!token) { if (offlinePass) loadAll(); return; }
+        if (!loaded) return;
+        const { data, error } = await supabase.rpc("data_version", { p_token: token });
+        if (!error && data !== seen) loadAll();
+      }, 7000);
+    }
+
+    // Catch up when the phone wakes or the app is reopened
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) checkSession();
+      if (!document.hidden && currentUser()) { loadAll(); loadNames(); }
+    });
+
+    const saved = readStore(SNAP_KEY, null);
+    if (saved) { base = saved; loaded = true; rebuild(); }
+    showAuthOrApp();
+    checkSession();
+    if (queue.length || !navigator.onLine) setSync("Ajou");
+    flush();
+    document.getElementById("bootScreen").remove();
+
+    window.toggleSellPicker = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      const el = document.getElementById("sellPicker");
+      if (el) el.classList.toggle("open");
+    };
+    window.closeSellPicker = () => {
+      const el = document.getElementById("sellPicker");
+      if (el) el.classList.remove("open");
+    };
+    window.shareLink = async () => {
+      const url = `${location.origin}${location.pathname}#${new URLSearchParams({ u: CFG.url, k: CFG.key })}`;
+      if (navigator.share) return navigator.share({ url }).catch(() => {});
+      await navigator.clipboard.writeText(url);
+      alert("Lyen an kopye.");
+    };
+    window.selectSellItem = (val) => {
+      document.getElementById("sellSelect").value = val;
+      window.closeSellPicker();
+      render();
+    };
+  </script>
+</body>
+</html>
