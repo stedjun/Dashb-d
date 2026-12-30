@@ -875,7 +875,7 @@
       fetch("./setup.sql").then(r => r.ok ? r.text() : "").then(t => { sql = t; }).catch(() => {});
       const steps = [
         { title: "Byenveni", next: "Kòmanse",
-          body: `<p>Dachbòd la ede w swiv vant, stòk, kredi ak lajan biznis ou.</p><p>Done yo rete nan pwòp kont Supabase ou. Supabase se yon sèvis sou entènèt ki sere yo. Se ou ki mèt yo.</p><p>Ou bezwen: entènèt, yon adrès imèl, ak apeprè 10 minit.</p><p>Si patwon ou deja enstale l, pa kontinye: mande l "Lyen pou lòt telefòn".</p>` },
+          body: `<p>Tablo sa a ap ede w jere vant, stòk, kredi ak lajan biznis ou a.</p><p>Done w yo ap rete an sekirite nan pwòp kont Supabase pa w (yon sèvis sou entènèt kote done yo sere). Se ou menm ki mèt yo.</p><p>Sa w ap bezwen: entènèt, yon adrès imèl (Gmail, pa egzanp) ak apeprè 10 minit.</p><p>Si patwon w deja enstale l, pa kontinye: mande l «Lyen pou lòt telefòn» nan.</p>` },
         { title: "Kreye depo done w la", next: "Mwen fini",
           body: `<p>Kreye yon kont, epi yon "New project". Bay li non biznis ou.</p><p>Ekri modpas baz done a yon kote ki an sekirite. Tann 2 minit pou pwojè a pare.</p>${a("https://supabase.com/dashboard/new", "Louvri Supabase")}` },
         { title: "Prepare depo a", next: "Mwen wè kod la",
