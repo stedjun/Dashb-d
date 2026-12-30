@@ -1192,5 +1192,95 @@ grant execute on function public.history_days(uuid), public.history_day(uuid, da
 notify pgrst, 'reload schema';
 commit;
 
+-- Rezime WhatsApp: fraz ki pi klè
+begin;
+do $$ begin
+  if to_regprocedure('public.tz()') is null then raise exception 'WRONG PROJECT: this is not a Dachbod database'; end if;
+end $$;
+
+create or replace function public.recap_line(p public.activity_logs) returns text
+language plpgsql stable security definer set search_path to 'public' as $$
+declare
+  v_moun text := substring(p.entry_text from '\(([^()]*)\)$');
+  v_body text := regexp_replace(regexp_replace(p.entry_text, '\s*\([^()]*\)$', ''), '^(Vann |Sèvis:\s*|KREDI:\s*|PEYE:\s*)', '');
+  v_parts text[];
+  v_name text;
+  v_client text;
+  v_qty int;
+  v_svc boolean;
+  v_text text;
+begin
+  v_parts := regexp_match(v_body, '^(\d+) × (.+)$');
+  if v_parts is null or v_moun is null then return p.entry_text; end if;
+  v_qty := v_parts[1]::int;
+  v_name := v_parts[2];
+  if p.category in ('credit', 'paid_credit') then
+    v_parts := regexp_match(v_name, '^(.*) (—|-) (.*)$');
+    if v_parts is not null then v_name := v_parts[1]; v_client := v_parts[3]; end if;
+  end if;
+  v_svc := coalesce(p.item_type = 'service', p.entry_text ~ '^Sèvis:' or exists (select 1 from public.services where name = v_name));
+  v_text := v_moun || case when v_svc then ' fè ' else ' vann ' end || v_qty || ' ' || v_name
+    || case when not v_svc and v_qty > 1 and v_name !~* '([sxz0-9)]|[0-9] ?(ml|cl|l))$' then 's' else '' end;
+  if p.category in ('credit', 'paid_credit') then
+    v_text := v_text || ' KREDI' || coalesce(' bay ' || v_client, '')
+      || case when p.category = 'paid_credit' then ' (deja peye)' else '' end;
+  end if;
+  return v_text;
+end $$;
+
+create or replace function public.recap_sales(p_day date) returns text
+language sql stable security definer set search_path to 'public' as $$
+  select coalesce(string_agg(to_char(a.created_at at time zone public.tz(), 'HH24:MI') || ' - ' ||
+      public.recap_line(a) || ' : ' || a.amount_htg || 'HTG', E'\n' order by a.created_at), '• Anyen')
+  from public.activity_logs a
+  where (a.created_at at time zone public.tz())::date = p_day
+    and a.category in ('boisson', 'service', 'credit', 'paid_credit')
+$$;
+
+create or replace function public.recap_credits() returns text
+language sql stable security definer set search_path to 'public' as $$
+  select coalesce(string_agg(to_char(a.created_at at time zone public.tz(), 'DD/MM') || ' - ' ||
+      public.recap_line(a) || ' : ' || a.amount_htg || 'HTG', E'\n' order by a.created_at), '• Okenn')
+  from public.activity_logs a where a.category = 'credit'
+$$;
+
+create or replace function public.recap_moves(p_day date) returns text
+language sql stable security definer set search_path to 'public' as $$
+  select string_agg(to_char(m.created_at at time zone public.tz(), 'HH24:MI') || ' - ' ||
+      coalesce(nullif(m.actor, ''), 'Yon moun') ||
+      case m.kind when 'salary' then ' fè yon peman' when 'purchase' then ' fè yon acha' else ' korije kès la' end ||
+      coalesce(' (' || nullif(trim(m.note), '') || ')', '') ||
+      ' : ' || case when m.amount > 0 then '+' else '' end || m.amount || 'HTG', E'\n' order by m.id)
+  from public.treasury_moves m
+  where (m.created_at at time zone public.tz())::date = p_day and m.kind not in ('sale', 'credit') and not m.purged
+$$;
+
+revoke all on function public.recap_line(public.activity_logs), public.recap_sales(date),
+  public.recap_credits(), public.recap_moves(date) from public, anon, authenticated;
+
+-- Mete nouvo liy yo nan rezime a. Si yon pati pa jwenn, anyen pa chanje.
+do $mig$
+declare
+  d text;
+  n text;
+begin
+  d := pg_get_functiondef('public.daily_recap'::regproc);
+  if position('recap_sales' in d) = 0 then
+    n := regexp_replace(d, '(''\*Tout sa ki vann jodia\*'',\s*).*(\s*'''',\s*''\*Tout kredi)', '\1public.recap_sales(p_day),\2');
+    if n = d then raise exception 'daily_recap: pati vant yo pa jwenn'; end if;
+    d := n;
+    n := regexp_replace(d, '(''\*Tout kredi ki poko peye\*'',\s*).*(\s*'''',\s*''\*Stòk)', '\1public.recap_credits(),\2');
+    if n = d then raise exception 'daily_recap: pati kredi a pa jwenn'; end if;
+    execute n;
+  end if;
+  d := pg_get_functiondef('public.treasury_text'::regproc);
+  if position('recap_moves' in d) = 0 then
+    n := regexp_replace(d, '\(select string_agg\(.*not purged\)', 'public.recap_moves(p_day)');
+    if n = d then raise exception 'treasury_text: pati mouvman yo pa jwenn'; end if;
+    execute n;
+  end if;
+end $mig$;
+commit;
+
 -- Copy this code: the app asks for it to create the owner account
 select setup_code as "KOD ENSTALASYON" from public.settings;
