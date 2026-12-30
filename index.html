@@ -640,7 +640,7 @@
         </details>
         </div>
         <section class="section">
-          <div class="section-header"><h2>Bwason</h2></div>
+          <div class="section-header"><h2>Ak stòk</h2></div>
           <div class="item-grid" id="boissonsGrid"></div>
         </section>
         <section class="section">
@@ -668,8 +668,9 @@
           <div class="section-header"><h2>Ajoute / modifye atik ak sèvis</h2></div>
           <form onsubmit="saveItem(event)" style="display:flex; flex-direction:column; gap:10px;">
             <div class="field"><label for="itemType">Kalite</label>
-              <select id="itemType" onchange="resetItemForm()"><option value="boisson">Bwason</option><option value="service">Sèvis</option></select></div>
+              <select id="itemType" onchange="resetItemForm()"><option value="boisson">Ak stòk</option><option value="service">San stòk</option></select></div>
             <div class="field"><label for="itemId">Kisa w ap modifye</label><select id="itemId" onchange="pickItem()"></select></div>
+            <div class="field"><label for="itemCat">Kategori</label><select id="itemCat"></select></div>
             <div class="field"><label for="itemName">Non</label><input id="itemName" type="text" autocomplete="off" required /></div>
             <div class="field"><label for="itemPrice">Pri (HTG)</label><input id="itemPrice" type="number" inputmode="numeric" min="0" step="1" required /></div>
             <div class="field" id="itemStockField"><label for="itemStock">Kantite ki genyen</label><input id="itemStock" type="number" inputmode="numeric" min="0" step="1" /></div>
@@ -678,6 +679,10 @@
             <button type="button" class="btn-reset" id="itemDelete" data-load="itemDelete" style="display:none; padding:9px; color:var(--err); border-color:var(--err)" onclick="deleteItem()">Efase atik sa a</button>
             <div class="sell-note" id="itemNote"></div>
           </form>
+                  <div class="field" style="margin-top:14px"><label for="kindName">Nouvo kategori</label><input id="kindName" type="text" maxlength="30" autocomplete="off" /></div>
+          <label style="display:flex; gap:8px; padding:8px 0"><input id="kindStock" type="checkbox" /> Konte stòk pou kategori sa a</label>
+          <button type="button" class="btn-reset" style="padding:9px; width:100%" onclick="addKind()">Ajoute kategori</button>
+          <div id="kindList" style="display:grid; gap:6px; margin-top:8px"></div>
         </section>
         <section class="section">
           <div class="section-header"><h2>Jesyon stòk ak pri (HTG)</h2></div>
@@ -1575,8 +1580,10 @@
           p_admin: currentUser(), p_pass: pass, p_type: field("itemType").value, p_id: field("itemId").value || null,
           p_name: name, p_price: number("itemPrice"), p_stock: number("itemStock"), p_low: number("itemLow")
         }));
+        const placed = await supabase.rpc("item_set_cat", { p_token: pass, p_type: field("itemType").value, p_name: name, p_cat: field("itemCat").value });
         await loadAll();
         resetItemForm();
+        if (placed.error) return itemNote(`${name} anrejistre, men san kategori.`, "warn");
         itemNote(data === "new" ? `${name} ajoute.` : `${name} modifye.`, "ok");
       } catch (err) {
         console.error(err);
@@ -2025,6 +2032,7 @@
         const res = await supabase.rpc("app_data", { p_token: token });
         if (res.error) throw res.error;
         seen = version.data;
+        await loadKinds();
 
         base = { boissons: res.data.boissons, services: res.data.services, allLogs: res.data.logs };
         loaded = true;
@@ -2529,8 +2537,8 @@
       const menu = document.getElementById("sellPickerMenu");
       fillItemList();
       const allOpts = [
-        ...boissons.map(b => ({ val: `boisson:${b.id}`, name: b.name, meta: `${b.price} HTG · ${b.stock}`, disabled: b.stock <= 0, group: "Bwason" })),
-        ...services.map(s => ({ val: `service:${s.id}`, name: s.name, meta: `${s.price} HTG`, disabled: false, group: "Sèvis" }))
+        ...boissons.map(b => ({ val: `boisson:${b.id}`, name: b.name, meta: `${b.price} HTG · ${b.stock}`, disabled: b.stock <= 0, group: b.cat || "Lòt" })),
+        ...services.map(s => ({ val: `service:${s.id}`, name: s.name, meta: `${s.price} HTG`, disabled: false, group: s.cat || "Lòt" }))
       ];
       const kindOpts = allOpts.filter(o => o.val.startsWith(saleKind + ":"));
       let chosen = kindOpts.find(o => o.val === sellSelect.value && !o.disabled) || kindOpts.find(o => !o.disabled);
@@ -2547,22 +2555,22 @@
           </button>
         `).join("");
       };
-      menu.innerHTML = renderGroup(saleKind === "boisson" ? "Bwason" : "Sèvis");
+      menu.innerHTML = [...new Set(kindOpts.map(o => o.group))].map(renderGroup).join("");
       updateSalePreview();
 
-      document.getElementById("boissonsGrid").innerHTML = boissons.map(item => `
+      document.getElementById("boissonsGrid").innerHTML = byCat(boissons, item => `
         <button class="item-btn" ${item.stock <= 0 ? "disabled" : ""} data-load="drink:${item.id}" onclick="sellDrink('${item.id}')">
           <div class="item-row-top"><span class="name">${item.name}</span><span class="price">${item.price}</span></div>
           <span class="meta">Stòk: ${item.stock}</span>
         </button>
-      `).join("");
+      `);
 
-      document.getElementById("servicesGrid").innerHTML = services.map(svc => `
+      document.getElementById("servicesGrid").innerHTML = byCat(services, svc => `
         <button class="item-btn" data-load="svc:${svc.id}" onclick="logService('${svc.id}')">
           <div class="item-row-top"><span class="name">${svc.name}</span><span class="price">${svc.price}</span></div>
           <span class="meta">Jodi a: ${svc.count_today}</span>
         </button>
-      `).join("");
+      `);
 
       // Don't rebuild the table under someone's keyboard
       stockStale = document.activeElement.classList.contains("stock-input");
@@ -2570,7 +2578,7 @@
         boissons.map(item => {
           const st = getStatus(item);
           return `<tr>
-            <td>${item.name}</td><td>Bwason</td>
+            <td>${item.name}</td><td>${item.cat || "Lòt"}</td>
             <td data-load="price:${item.id}"><input ${priceLock()} class="price-input" type="number" min="0" value="${item.price}" onchange="updatePrice('${item.id}', 'boissons', this.value)" /></td>
             <td><span class="badge ${st.cls}">${st.label}</span></td>
             <td data-load="stock:${item.id}"><div class="qty-controls">
@@ -2581,7 +2589,7 @@
           </tr>`;
         }).join("") +
         services.map(svc => `<tr>
-          <td>${svc.name}</td><td>Sèvis</td>
+          <td>${svc.name}</td><td>${svc.cat || "Lòt"}</td>
           <td data-load="price:${svc.id}"><input ${priceLock()} class="price-input" type="number" min="0" value="${svc.price}" onchange="updatePrice('${svc.id}', 'services', this.value)" /></td>
           <td><span class="badge ok">Bon</span></td>
           <td>${svc.count_today}</td>
@@ -2697,6 +2705,62 @@
       document.getElementById("sellSelect").value = val;
       window.closeSellPicker();
       render();
+    };
+
+    // Categories chosen by the shop
+    const KINDS_KEY = "bat_kinds";
+    let kinds = readStore(KINDS_KEY, []);
+    const catsOf = list => [...new Set([...kinds.map(k => k.name), ...list.map(x => x.cat || "Lòt")])].filter(c => list.some(x => (x.cat || "Lòt") === c));
+    const byCat = (list, html) => catsOf(list).map(c =>
+      `<b style="grid-column:1/-1">${c}</b>` + list.filter(x => (x.cat || "Lòt") === c).map(html).join("")).join("");
+
+    async function loadKinds() {
+      const token = currentUser() && tokenOf(currentUser());
+      if (!token) return;
+      const { data, error } = await supabase.rpc("list_kinds", { p_token: token });
+      if (error) return console.error(error);
+      kinds = data;
+      localStorage.setItem(KINDS_KEY, JSON.stringify(data));
+      fillCats();
+    }
+
+    function fillCats() {
+      const select = field("itemCat"), chosen = select.value, stock = field("itemType").value === "boisson";
+      select.replaceChildren(...kinds.filter(k => k.has_stock === stock).map(k => new Option(k.name, k.name)));
+      if ([...select.options].some(o => o.value === chosen)) select.value = chosen;
+      field("kindList").replaceChildren(...kinds.map(k => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn-reset";
+        b.style.padding = "9px";
+        b.textContent = `Efase "${k.name}"`;
+        b.onclick = () => confirm(`Efase kategori ${k.name}?`) && kindCall("kind_delete", { p_name: k.name });
+        return b;
+      }));
+    }
+
+    async function kindCall(fn, args) {
+      const { error } = await supabase.rpc(fn, { p_token: tokenOf(currentUser()), ...args });
+      if (error) {
+        const m = error.message;
+        return itemNote(m.includes("NOT_EMPTY") ? "Deplase oswa efase atik ki ladan l yo anvan." : m.includes("TAKEN") ? "Kategori sa a egziste deja." : "Nou pa ka fè sa. Tcheke koneksyon an.", "err");
+      }
+      itemNote("Fèt.", "ok");
+      await loadKinds();
+    }
+    window.addKind = async () => {
+      const name = field("kindName").value.trim();
+      if (!name) return;
+      await kindCall("kind_save", { p_name: name, p_stock: field("kindStock").checked });
+      field("kindName").value = "";
+    };
+
+    const pickPlain = window.pickItem;
+    window.pickItem = () => {
+      pickPlain();
+      fillCats();
+      const item = itemList().find(x => String(x.id) === field("itemId").value);
+      if (item && item.cat) field("itemCat").value = item.cat;
     };
   </script>
 </body>

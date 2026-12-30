@@ -1072,5 +1072,67 @@ grant execute on function public.create_owner(text, text, text, text) to anon, a
 select cron.schedule('nightly-backup', '0 5 * * *', 'select public.nightly_backup()');
 commit;
 
+-- Categories (Bwason, Sèvis, ...). Safe to run more than once.
+begin;
+do $$ begin
+  if to_regclass('public.kinds') is null then
+    create table public.kinds (name text primary key, has_stock boolean not null);
+    insert into public.kinds values ('Bwason', true), ('Sèvis', false);
+    alter table public.boissons add column if not exists cat text;
+    alter table public.services add column if not exists cat text;
+    update public.boissons set cat = 'Bwason' where cat is null;
+    update public.services set cat = 'Sèvis' where cat is null;
+  end if;
+end $$;
+alter table public.kinds enable row level security;
+revoke all on public.kinds from anon, authenticated;
+
+create or replace function public.list_kinds(p_token uuid) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  perform public.who(p_token);
+  return (select coalesce(jsonb_agg(to_jsonb(k) order by k.has_stock desc, k.name), '[]') from public.kinds k);
+end $$;
+
+create or replace function public.kind_save(p_token uuid, p_name text, p_stock boolean) returns void
+language plpgsql security definer set search_path to 'public' as $$
+declare v text := trim(coalesce(p_name, ''));
+begin
+  if not public.can(public.who(p_token), 'items') then raise exception 'DENIED'; end if;
+  if v = '' or length(v) > 30 or v ~ '[<>"''&\\]' or p_stock is null then raise exception 'NAME'; end if;
+  if exists (select 1 from public.kinds where lower(name) = lower(v)) then raise exception 'TAKEN'; end if;
+  insert into public.kinds values (v, p_stock);
+end $$;
+
+create or replace function public.kind_delete(p_token uuid, p_name text) returns void
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not public.can(public.who(p_token), 'items') then raise exception 'DENIED'; end if;
+  if exists (select 1 from public.boissons where cat = p_name)
+     or exists (select 1 from public.services where cat = p_name) then raise exception 'NOT_EMPTY'; end if;
+  delete from public.kinds where name = p_name;
+end $$;
+
+create or replace function public.item_set_cat(p_token uuid, p_type text, p_name text, p_cat text) returns void
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not public.can(public.who(p_token), 'items') then raise exception 'DENIED'; end if;
+  if not exists (select 1 from public.kinds where name = p_cat and has_stock = (p_type = 'boisson')) then raise exception 'NOT_FOUND'; end if;
+  if p_type = 'boisson' then
+    update public.boissons set cat = p_cat, updated_at = now() where lower(trim(name)) = lower(trim(p_name));
+  else
+    update public.services set cat = p_cat, updated_at = now() where lower(trim(name)) = lower(trim(p_name));
+  end if;
+end $$;
+
+drop trigger if exists bump on public.kinds;
+create trigger bump after insert or update or delete on public.kinds for each statement execute function public.bump_version();
+
+revoke all on function public.list_kinds(uuid), public.kind_save(uuid, text, boolean),
+  public.kind_delete(uuid, text), public.item_set_cat(uuid, text, text, text) from public;
+grant execute on function public.list_kinds(uuid), public.kind_save(uuid, text, boolean),
+  public.kind_delete(uuid, text), public.item_set_cat(uuid, text, text, text) to anon, authenticated;
+commit;
+
 -- Copy this code: the app asks for it to create the owner account
 select setup_code as "KOD ENSTALASYON" from public.settings;
