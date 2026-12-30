@@ -1147,5 +1147,50 @@ grant execute on function public.list_kinds(uuid), public.kind_save(uuid, text, 
   public.kind_delete(uuid, text), public.item_set_cat(uuid, text, text, text) to anon, authenticated;
 commit;
 
+-- Istorik: every past day, including entries removed with "delete history"
+begin;
+do $$ begin
+  if to_regprocedure('public.tz()') is null then raise exception 'WRONG PROJECT: this is not a Dachbod database'; end if;
+end $$;
+
+create or replace function public.history_rows()
+returns table(day date, created_at timestamptz, entry_text text, amount_htg integer, category text, qty integer, deleted boolean)
+language sql stable security definer set search_path to 'public' as $$
+  select (l.created_at at time zone public.tz())::date, l.created_at, l.entry_text, l.amount_htg, l.category,
+         coalesce(l.qty, substring(l.entry_text from '(\d+) ×')::int, 1), x.deleted
+  from (select to_jsonb(a) as data, false as deleted from public.activity_logs a
+        union all
+        select h.data, true from public.history_archive h) x,
+       lateral jsonb_populate_record(null::public.activity_logs, x.data) l
+  where l.category <> 'reset'
+$$;
+
+create or replace function public.history_days(p_token uuid) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not public.can(public.who(p_token), 'cash') then raise exception 'DENIED'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(d) order by d.day desc), '[]') from (
+    select r.day,
+      coalesce(sum(r.qty) filter (where r.category = 'boisson' and not r.deleted), 0) as drinks,
+      coalesce(sum(r.qty) filter (where r.category = 'service' and not r.deleted), 0) as services,
+      coalesce(sum(r.amount_htg) filter (where r.category in ('boisson', 'service', 'paid_credit') and not r.deleted), 0) as total,
+      coalesce(sum(r.amount_htg) filter (where r.category in ('boisson', 'service', 'paid_credit') and r.deleted), 0) as removed
+    from public.history_rows() r group by r.day) d);
+end $$;
+
+create or replace function public.history_day(p_token uuid, p_day date) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not public.can(public.who(p_token), 'cash') then raise exception 'DENIED'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(r) order by r.created_at), '[]')
+          from public.history_rows() r where r.day = p_day);
+end $$;
+
+revoke all on function public.history_rows(), public.history_days(uuid), public.history_day(uuid, date)
+  from public, anon, authenticated;
+grant execute on function public.history_days(uuid), public.history_day(uuid, date) to anon, authenticated;
+notify pgrst, 'reload schema';
+commit;
+
 -- Copy this code: the app asks for it to create the owner account
 select setup_code as "KOD ENSTALASYON" from public.settings;

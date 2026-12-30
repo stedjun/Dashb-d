@@ -771,6 +771,7 @@
         </section>
         <section class="section">
           <div class="section-header"><h2>Istorik chak jou</h2></div>
+          <div class="time" id="historyHint" style="display:none">Peze yon jou pou w wè tout sa ki te fèt.</div>
           <div class="table-wrap">
             <table>
               <thead>
@@ -1657,6 +1658,8 @@
       localStorage.removeItem(SESSION_KEY);
       clearCash();
       
+      histDays = histOpen = null;
+      histRows = {};
       seen = null;
       offlinePass = null;
       showAuthOrApp();
@@ -1665,6 +1668,7 @@
     window.switchTab = (name) => {
       if (name === "vente") setTimeout(fitBottom);
       if (name === "cash" || name === "history") loadCash();
+      if (name === "history") loadHistory();
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
     };
@@ -2045,6 +2049,7 @@
         loaded = true;
         setSync("Ajou");
         refresh();
+        if (document.getElementById("tab-history").classList.contains("active")) loadHistory();
       } catch (err) {
         console.error(err);
         if (String(err.message).includes("SESSION")) return expired();
@@ -2539,6 +2544,75 @@
       if (loaded) render();
     };
 
+    // Istorik: every past day. The owner and cash staff get the full list from the server.
+    let localDays = [], histDays = null, histOpen = null, histRows = {};
+
+    const escText = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
+    function dayDetail(day) {
+      const rows = histRows[day];
+      if (!rows) return `<div class="time">Ap chaje...</div>`;
+      if (rows === "error") return `<div class="time">Nou pa ka chaje jou sa a. Tcheke koneksyon an.</div>`;
+      const live = rows.filter(l => !l.deleted);
+      const sum = cats => live.filter(l => cats.includes(l.category)).reduce((n, l) => n + Number(l.amount_htg || 0), 0);
+      return `<div class="time">Antre: ${formatHTG(sum(["boisson", "service", "paid_credit"]))} · Kredi ki poko peye: ${formatHTG(sum(["credit"]))}</div>
+        <ul class="log-list" style="max-height:none; white-space:normal">` + rows.map(l => `<li${l.deleted ? ' style="opacity:.55"' : ""}>
+          <span>${escText(l.entry_text)}${l.deleted ? " <b>(efase)</b>" : ""}</span>
+          <span class="log-right"><span class="log-amount ${l.category === "credit" ? "credit" : ""}">${formatHTG(l.amount_htg)}</span>
+          <span class="time">${new Date(l.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span></span>
+        </li>`).join("") + "</ul>";
+    }
+
+    function drawHistory() {
+      const full = can("cash") && histDays;
+      const days = full ? histDays : localDays;
+      const thisYear = new Date().getFullYear();
+      document.getElementById("historyHint").style.display = full && days.length ? "" : "none";
+      document.getElementById("historyBody").innerHTML = days.length
+        ? days.map(r => {
+            const d = new Date(r.day + "T12:00:00");
+            const open = full && histOpen === r.day;
+            const label = dat(d) + (d.getFullYear() === thisYear ? "" : ` ${d.getFullYear()}`);
+            const removed = Number(r.removed) ? `<div class="time">+ ${formatHTG(r.removed)} efase</div>` : "";
+            return `<tr${full ? ` onclick="toggleDay('${r.day}')" style="cursor:pointer"` : ""}><td>${full ? (open ? "▾ " : "▸ ") : ""}${label}</td><td>${r.drinks}</td><td>${r.services}</td><td><span class="log-amount">${formatHTG(r.total)}</span>${removed}</td></tr>`
+              + (open ? `<tr><td colspan="4" style="white-space:normal">${dayDetail(r.day)}</td></tr>` : "");
+          }).join("")
+        : `<tr><td colspan="4" style="color: var(--muted);">Poko gen istorik.</td></tr>`;
+    }
+
+    async function loadDay(day) {
+      const user = currentUser();
+      try {
+        const { data } = check(await supabase.rpc("history_day", { p_token: myToken(), p_day: day }));
+        if (currentUser() !== user) return;
+        histRows[day] = data;
+      } catch (err) {
+        console.error(err);
+        if (!Array.isArray(histRows[day])) histRows[day] = "error";
+      }
+      drawHistory();
+    }
+
+    async function loadHistory() {
+      const user = currentUser();
+      if (!user || !can("cash") || !navigator.onLine) return;
+      try {
+        const { data } = check(await supabase.rpc("history_days", { p_token: myToken() }));
+        if (currentUser() !== user) return;
+        histDays = data;
+        drawHistory();
+        if (histOpen) await loadDay(histOpen);
+      } catch (err) {
+        console.error(err); // the list built from the phone's data stays on screen
+      }
+    }
+
+    window.toggleDay = day => {
+      histOpen = histOpen === day ? null : day;
+      drawHistory();
+      if (histOpen) loadDay(day);
+    };
+
     function render() {
       const sellSelect = document.getElementById("sellSelect");
       const menu = document.getElementById("sellPickerMenu");
@@ -2639,13 +2713,8 @@
         byDay[k].total += Number(l.amount_htg || 0);
       });
       const dayKeys = Object.keys(byDay).sort((a, b) => b.localeCompare(a));
-      document.getElementById("historyBody").innerHTML = dayKeys.length
-        ? dayKeys.map(k => {
-            const r = byDay[k];
-            const label = dat(new Date(k + "T12:00:00"));
-            return `<tr><td>${label}</td><td>${r.drinks}</td><td>${r.services}</td><td><span class="log-amount">${formatHTG(r.total)}</span></td></tr>`;
-          }).join("")
-        : `<tr><td colspan="4" style="color: var(--muted);">Poko gen istorik.</td></tr>`;
+      localDays = dayKeys.map(k => ({ day: k, ...byDay[k] }));
+      drawHistory();
 
       const ul = document.getElementById("activityLog");
       ul.innerHTML = logs.length
