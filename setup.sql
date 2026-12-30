@@ -1125,6 +1125,19 @@ begin
   end if;
 end $$;
 
+-- Backups also keep the category list
+create or replace function public.backup_data() returns jsonb
+language sql stable security definer set search_path to 'public' as $$
+  select jsonb_build_object(
+    'made_at', now(),
+    'kinds', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.kinds x),
+    'boissons', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.boissons x),
+    'services', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.services x),
+    'activity_logs', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.activity_logs x),
+    'treasury_moves', (select coalesce(jsonb_agg(to_jsonb(x)), '[]') from public.treasury_moves x),
+    'employees', (select coalesce(jsonb_agg(jsonb_build_object('name', name, 'is_admin', is_admin)), '[]') from public.employees))
+$$;
+
 drop trigger if exists bump on public.kinds;
 create trigger bump after insert or update or delete on public.kinds for each statement execute function public.bump_version();
 

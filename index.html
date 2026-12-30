@@ -1726,6 +1726,13 @@
     const readStore = (key, empty) => {
       try { return JSON.parse(localStorage.getItem(key)) || empty; } catch { return empty; }
     };
+    // Categories chosen by the shop
+    const KINDS_KEY = "bat_kinds";
+    let kinds = readStore(KINDS_KEY, []);
+    const catsOf = list => [...new Set([...kinds.map(k => k.name), ...list.map(x => x.cat || "Lòt")])].filter(c => list.some(x => (x.cat || "Lòt") === c));
+    const byCat = (list, html) => catsOf(list).map(c =>
+      `<b style="grid-column:1/-1">${c}</b>` + list.filter(x => (x.cat || "Lòt") === c).map(html).join("")).join("");
+
     let base = { boissons: [], services: [], allLogs: [] };
     let queue = readStore(QUEUE_KEY, []);
     let flushing = null;
@@ -2706,13 +2713,6 @@
       window.closeSellPicker();
       render();
     };
-
-    // Categories chosen by the shop
-    const KINDS_KEY = "bat_kinds";
-    let kinds = readStore(KINDS_KEY, []);
-    const catsOf = list => [...new Set([...kinds.map(k => k.name), ...list.map(x => x.cat || "Lòt")])].filter(c => list.some(x => (x.cat || "Lòt") === c));
-    const byCat = (list, html) => catsOf(list).map(c =>
-      `<b style="grid-column:1/-1">${c}</b>` + list.filter(x => (x.cat || "Lòt") === c).map(html).join("")).join("");
 
     async function loadKinds() {
       const token = currentUser() && tokenOf(currentUser());

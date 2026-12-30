@@ -1,4 +1,4 @@
-const CACHE = "batise-v8";
+const CACHE = "batise-v9";
 const FILES = ["./", "./index.html", "./supabase.js", "./manifest.webmanifest", "./icon.jpg", "./setup.sql"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
