@@ -882,7 +882,7 @@
         { title: "Prepare depo a", next: "Mwen wè kod la",
           body: `<p>Kòd sa a kreye tout tablo app la bezwen. Ou pa bezwen konprann li. Fè l yon sèl fwa.</p><p>1. Kopye l.</p>${copy("copySql", "Kopye SQL la")}<p>2. Louvri SQL Editor, chwazi pwojè a, kole, peze Run.</p>${a("https://supabase.com/dashboard/project/_/sql/new", "Louvri SQL Editor")}<p>3. Anba a ou pral wè KOD ENSTALASYON. W ap bezwen l talè.</p>` },
         { title: "Konekte telefòn nan", next: "Konekte",
-          body: `<p>De enfòmasyon sa yo di app la ki depo pou l itilize.</p>${a("https://supabase.com/dashboard/project/_/settings/api", "Jwenn Project URL")}${field("sUrl", "Project URL")}${a("https://supabase.com/dashboard/project/_/settings/api-keys", "Jwenn Publishable key")}${field("sKey", "Publishable key")}<p>Pa janm kole kle "secret" la.</p>` }
+          body: `<p>De enfòmasyon sa yo di app la ki depo pou l itilize.</p>${a("https://supabase.com/dashboard/project/_/settings/api", "Jwenn Project URL")}<p>Si paj la montre «API URL», kopye li kanmèm epi kole l anba a.</p>${field("sUrl", "Project URL")}${a("https://supabase.com/dashboard/project/_/settings/api-keys", "Jwenn Publishable key")}${field("sKey", "Publishable key")}<p>Pa janm kole kle "secret" la.</p>` }
       ];
       const go = i => {
         localStorage.setItem(STEP, i);
@@ -890,7 +890,7 @@
         page({ ...step, count: i ? `Etap ${i} sou 4` : "", back: i ? "Retounen" : "", onBack: () => go(i - 1),
           submit: async () => {
             if (i < 3) return go(i + 1);
-            const url = $("sUrl").value.trim().replace(/\/+$/, ""), key = $("sKey").value.trim();
+            const url = $("sUrl").value.trim().replace(/(\/rest\/v1)?\/*$/, ""), key = $("sKey").value.trim();
             if (!REF.test(url)) throw Error("Adrès la dwe sanble ak https://xxxx.supabase.co");
             if (!key.startsWith("sb_publishable_")) throw Error("Kle a dwe kòmanse ak sb_publishable_");
             const { error } = await window.supabase.createClient(url, key).rpc("needs_setup");
