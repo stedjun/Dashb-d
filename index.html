@@ -854,6 +854,13 @@
       try { await navigator.clipboard.writeText(text); button.textContent = "Kopye ✓"; }
       catch { $("setupErr").textContent = "Telefòn nan pa kite m kopye. Eseye ankò."; }
     }
+    function bad(id, msg) {
+      const i = $(id);
+      i.parentElement.querySelector(".bad")?.remove();
+      const m = document.createElement("span"); m.className = "bad"; m.textContent = msg;
+      i.after(m); i.setAttribute("aria-invalid", "true");
+      i.oninput = () => { m.remove(); i.removeAttribute("aria-invalid"); };
+    }
     function page(o) {
       $("setup").style.display = "block";
       $("setup").scrollTop = 0;
@@ -861,6 +868,13 @@
       $("setupTitle").textContent = o.title;
       $("setupBody").innerHTML = o.body;
       $("setupErr").textContent = "";
+      const step = Number((o.count || "").match(/\d/)?.[0] || 0);
+      $("setupCount").style.setProperty("--p", step * 25 + "%");
+      $("setupForm").noValidate = !!$("sUrl");
+      if ($("sUrl")) { $("sUrl").placeholder = "https://xxxx.supabase.co"; $("sKey").placeholder = "sb_publishable_..."; }
+      $("setupNext").classList.toggle("wait", step === 1 || step === 2);
+      $("setupBody").onclick = e => { if (e.target.closest(".act")) $("setupNext").classList.remove("wait"); };
+      requestAnimationFrame(() => $("setup").scrollTop = 0);
       $("setupNext").textContent = o.next;
       $("setupBack").textContent = o.back || "";
       $("setupBack").style.display = o.back ? "" : "none";
@@ -878,13 +892,13 @@
       fetch("./setup.sql").then(r => r.ok ? r.text() : "").then(t => { sql = t; }).catch(() => {});
       const steps = [
         { title: "Byenveni", next: "Kòmanse",
-          body: `<p>Tablo sa a ap ede w jere vant, stòk, kredi ak lajan biznis ou a.</p><p>Done w yo ap rete an sekirite nan pwòp kont Supabase pa w (yon sèvis sou entènèt kote done yo sere). Se ou menm ki mèt yo.</p><p>Sa w ap bezwen: entènèt, yon adrès imèl (Gmail, pa egzanp) ak apeprè 10 minit.</p><p>Si patwon w deja enstale l, pa kontinye: mande l «Lyen pou lòt telefòn» nan.</p>` },
+          body: `<p>Dachbòd ap ede w jere vant, stòk, kredi ak lajan biznis ou.</p><p>Done w yo ap rete an sekirite, se ou menm sèl ki mèt yo.</p><p>Sa w ap bezwen: entènèt, yon adrès imèl (Gmail, pa egzanp) ak apeprè 10 minit. Se gratis.</p><p class="note">Ou se anplwaye? Si patwon w deja enstale l, pa kontinye: mande l «Lyen pou lòt telefòn» nan.</p>` },
         { title: "Kreye depo done w la", next: "Mwen fini",
-          body: `<p>Kreye yon kont, epi yon "New project". Bay li non biznis ou.</p><p>Ekri modpas baz done a yon kote ki an sekirite. Tann 2 minit pou pwojè a pare.</p>${a("https://supabase.com/dashboard/new", "Louvri Supabase")}` },
-        { title: "Prepare depo a", next: "Mwen wè kod la",
-          body: `<p>Kòd sa a kreye tout tablo app la bezwen. Ou pa bezwen konprann li. Fè l yon sèl fwa.</p><p>1. Kopye l.</p>${copy("copySql", "Kopye SQL la")}<p>2. Louvri SQL Editor, chwazi pwojè a, kole, peze Run.</p>${a("https://supabase.com/dashboard/project/_/sql/new", "Louvri SQL Editor")}<p>3. Anba a ou pral wè KOD ENSTALASYON. W ap bezwen l talè.</p>` },
+          body: `<p>Dachbòd sere done w yo nan Supabase. Kreye yon kont, epi yon «New project» ak non biznis ou. Chwazi plan «Free» epi kite lòt chwa yo jan yo ye.</p><p>Ekri «Database Password» la yon kote ki an sekirite. Tann 2 minit pou pwojè a pare.</p>${a("https://supabase.com/dashboard/new", "Louvri Supabase")}<p>Lè w fini, tounen nan paj sa a epi peze «Mwen fini».</p>` },
+        { title: "Prepare depo a", next: "Mwen kopye kòd la",
+          body: `<p>SQL la kreye tout tablo app la bezwen. Ou pa bezwen konprann li. Fè l yon sèl fwa.</p><p>1. Kopye l.</p>${copy("copySql", "Kopye SQL la")}<p><a class="soft" href="./setup.sql" target="_blank" rel="noopener">Kopye a pa mache? Louvri SQL la</a></p><p>2. Louvri SQL Editor, chwazi pwojè a, kole, peze Run. Si gen lòt tèks deja, peze «New query» anvan.</p>${a("https://supabase.com/dashboard/project/_/sql/new", "Louvri SQL Editor")}<p>3. Kopye KOD ENSTALASYON ki parèt anba a epi sere l. W ap bezwen l nan etap 4.</p>` },
         { title: "Konekte telefòn nan", next: "Konekte",
-          body: `<p>De enfòmasyon sa yo di app la ki depo pou l itilize.</p>${a("https://supabase.com/dashboard/project/_/settings/api", "Jwenn Project URL")}<p>Si paj la montre «API URL», kopye li kanmèm epi kole l anba a.</p>${field("sUrl", "Project URL")}${a("https://supabase.com/dashboard/project/_/settings/api-keys", "Jwenn Publishable key")}${field("sKey", "Publishable key")}<p>Pa janm kole kle "secret" la.</p>` }
+          body: `<p>De enfòmasyon sa yo di app la ki depo pou l itilize.</p>${a("https://supabase.com/dashboard/project/_/settings/api", "Jwenn Project URL")}<p>Si paj la montre «API URL», kopye li kanmèm epi kole l anba.</p>${field("sUrl", "Project URL", "url")}${a("https://supabase.com/dashboard/project/_/settings/api-keys", "Jwenn Publishable key")}${field("sKey", "Publishable key")}<p class="note">Pa janm kole kle «secret» la: li bay tout aksè ak done w.</p><p>Kenbe KOD ENSTALASYON an: w ap mete l nan pwochen etap la.</p>` }
       ];
       const go = i => {
         localStorage.setItem(STEP, i);
@@ -892,9 +906,12 @@
         page({ ...step, count: i ? `Etap ${i} sou 4` : "", back: i ? "Retounen" : "", onBack: () => go(i - 1),
           submit: async () => {
             if (i < 3) return go(i + 1);
-            const url = $("sUrl").value.trim().replace(/(\/rest\/v1)?\/*$/, ""), key = $("sKey").value.trim();
-            if (!REF.test(url)) throw Error("Adrès la dwe sanble ak https://xxxx.supabase.co");
-            if (!key.startsWith("sb_publishable_")) throw Error("Kle a dwe kòmanse ak sb_publishable_");
+            let missing = null;
+        for (const [id, msg] of [["sKey", "Kole Publishable key a."], ["sUrl", "Kole Project URL la."]]) if (!$(id).value.trim()) { bad(id, msg); missing = id; }
+        if (missing) return $(missing).focus();
+        const url = $("sUrl").value.trim().replace(/(\/rest\/v1)?\/*$/, ""), key = $("sKey").value.trim();
+            if (!REF.test(url)) return bad("sUrl", "Adrès la dwe sanble ak https://xxxx.supabase.co");
+            if (!key.startsWith("sb_publishable_")) return bad("sKey", "Kle a dwe kòmanse ak sb_publishable_");
             const { error } = await window.supabase.createClient(url, key).rpc("needs_setup");
             if (error) throw Error("Pa ka konekte. Verifye etap 2 a ak kle a. " + error.message);
             localStorage.setItem(CFG, JSON.stringify({ url, key }));
@@ -3071,6 +3088,18 @@ header .header-meta{display:grid;grid-template-columns:minmax(0,1fr) auto auto;g
 #currentDate{grid-area:date}
 header #syncStatus{grid-area:sync;padding:6px 8px}
 header .btn-logout{grid-area:out;margin:0;min-height:40px;padding:0 14px}
+</style>
+<style id="ui-onb">
+#setup{padding:calc(24px + env(safe-area-inset-top)) 24px 32px}
+#setup img{width:80px;border:1px solid #6b655d}
+#setupCount:not(:empty)::after{content:"";display:block;height:3px;margin-top:8px;background:linear-gradient(90deg,#e8e4dc var(--p),#4a4640 var(--p));-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 calc(25% - 4px),transparent 0 25%);mask-image:repeating-linear-gradient(90deg,#000 0 calc(25% - 4px),transparent 0 25%)}
+#setup .main{letter-spacing:.06em}
+#setup .main.wait{opacity:.45}
+#setup .note{border-left:3px solid #c9b07a;padding:8px 12px;background:#2a2723;color:#e8e4dc}
+#setup .soft{color:#a8a299}
+#setup input{padding:12px 10px;background:#2b2825;border:1px solid #6b655d}
+#setup input[aria-invalid]{border-color:#e59a9a}
+#setup .bad{display:block;margin-top:6px;color:#e59a9a;letter-spacing:0}
 </style>
 </body>
 </html>
