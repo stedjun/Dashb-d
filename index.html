@@ -2908,7 +2908,15 @@ panel.ontoggle = () => {
   const tabs = document.querySelector(".tabs");
   const fade = () => tabs.classList.toggle("more", tabs.scrollWidth - tabs.scrollLeft - tabs.clientWidth > 4);
   tabs.addEventListener("scroll", fade); addEventListener("resize", fade); setInterval(fade, 1000);
-  tabs.addEventListener("click", () => scrollTo(0, 0));
+  const pos = {}; let cur = "vente";
+  tabs.addEventListener("click", () => { pos[cur] = scrollY; }, true);
+  tabs.addEventListener("click", e => {
+    const tab = e.target.closest("[data-tab]");
+    if (!tab) return;
+    const here = pos[cur];
+    cur = tab.dataset.tab;
+    requestAnimationFrame(() => scrollTo(0, pos[cur] ?? here));
+  });
 
   const qty = $("sellQty"), step = el("div", "step");
   qty.before(step);
@@ -3056,5 +3064,13 @@ document.addEventListener("submit", e => {
   }
 }, true);
 </script>
+<style id="ui-head">
+header{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+header .header-meta{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"user sync out" "date sync out";align-items:center;gap:2px 10px;width:100%}
+#activeUser{grid-area:user;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#currentDate{grid-area:date}
+header #syncStatus{grid-area:sync;padding:6px 8px}
+header .btn-logout{grid-area:out;margin:0;min-height:40px;padding:0 14px}
+</style>
 </body>
 </html>
