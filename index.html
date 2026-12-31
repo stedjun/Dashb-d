@@ -2,7 +2,7 @@
 <html lang="ht">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Dachbòd by Batisè</title>
   <meta name="application-name" content="Dachbòd by Batisè" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -1689,10 +1689,11 @@ panel.ontoggle = () => {
       document.getElementById("sellBtn").textContent = checked ? "Anrejistre kredi" : "Anrejistre";
     };
 
+    syncEl.onclick = () => { flush(); if (currentUser()) loadAll(); };
     function setSync(text, isErr = false) {
-      if (queue.length) { text = `${queue.length} vant ap tann`; isErr = false; }
-      else if (!navigator.onLine) { text = "San entènèt"; isErr = true; }
-      syncEl.textContent = text;
+      if (queue.length) { text = `${navigator.onLine ? "Ap senkronize" : "Oflayn"} — ${queue.length} an atant ↻`; isErr = false; }
+      else if (!navigator.onLine) { text = "Oflayn"; isErr = true; }
+      syncEl.textContent = text === "Ajou" ? "An liy" : text;
       syncEl.classList.toggle("err", isErr);
       syncEl.classList.toggle("busy", !isErr && text !== "Ajou");
     }
@@ -1843,6 +1844,7 @@ panel.ontoggle = () => {
           if (res.data && res.data.duplicate) resync = true;
           else if (res.data) {
             applyChange(res.data.table, "UPDATE", res.data.item);
+            if (res.data.table === "boissons" && res.data.item.stock < 0) alert(`Atansyon: stòk ${res.data.item.name} vin ${res.data.item.stock}. Yon lòt moun te vann li tou. Konte stòk la.`);
             applyChange("activity_logs", "UPDATE", res.data.log);
           }
           setSync("Ajou");
@@ -3004,6 +3006,26 @@ details[open]>summary,#historyBody tr.open td{color:var(--ok)}
     panel.querySelector(".cfg-grid").before(show, box);
   }).observe(panel, { childList: true });
 })();
+</script>
+<style id="ui15">
+button,a,select,input{touch-action:manipulation}
+button,select,input:not([type=checkbox]),summary{min-height:44px}
+input[type=checkbox]{width:22px;height:22px}
+body{padding-top:env(safe-area-inset-top)}
+#syncStatus{cursor:pointer;padding:12px 8px}
+</style>
+<script>
+document.querySelectorAll('input[type="number"]').forEach(i => i.inputMode = ["sellQty", "confirmQty", "itemStock", "itemLow"].includes(i.id) ? "numeric" : "decimal");
+document.addEventListener("submit", e => {
+  for (const [box, name] of [["isCredit", "creditClient"], ["confirmCredit", "confirmClient"], ["cartCredit", "cartClient"]]) {
+    const c = document.getElementById(box), n = document.getElementById(name);
+    if (e.target.contains(c) && c.checked && !n.value.trim()) {
+      e.preventDefault(); e.stopPropagation();
+      alert("Ekri non kliyan an anvan ou vann sou kredi.");
+      n.focus();
+    }
+  }
+}, true);
 </script>
 </body>
 </html>
