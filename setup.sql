@@ -1316,5 +1316,98 @@ revoke all on function public.stock_history(uuid) from public;
 grant execute on function public.stock_history(uuid) to anon, authenticated;
 commit;
 
+begin;
+create table if not exists public.snapshots (
+  id bigint generated always as identity primary key,
+  made_at timestamptz not null default now(), label text not null, data jsonb not null);
+alter table public.snapshots enable row level security;
+revoke all on public.snapshots from anon, authenticated;
+
+create or replace function public.take_snapshot(p_label text) returns void
+language plpgsql security definer set search_path to 'public' as $$
+declare v jsonb := public.backup_data();
+begin
+  if p_label = 'oto' and (v - 'made_at') is not distinct from
+     (select data - 'made_at' from public.snapshots order by id desc limit 1) then return; end if;
+  insert into public.snapshots (label, data) values (p_label, v);
+  delete from public.snapshots where made_at < now() - interval '7 days';
+end $$;
+
+create or replace function public.snapshot_guard(p_token uuid) returns text
+language plpgsql security definer set search_path to 'public' as $$
+declare v_me text := public.who(p_token);
+begin
+  if not coalesce(public.is_owner(v_me), false) then raise exception 'DENIED'; end if;
+  return v_me;
+end $$;
+
+create or replace function public.snapshot_list(p_token uuid) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  perform public.snapshot_guard(p_token);
+  return (select coalesce(jsonb_agg(x order by x.made_at desc), '[]') from (
+    select 's:' || id as ref, made_at, label,
+      jsonb_array_length(data->'activity_logs') as sales, jsonb_array_length(data->'boissons') as items
+    from public.snapshots
+    union all
+    select 'd:' || day, (data->>'made_at')::timestamptz, 'chak jou',
+      jsonb_array_length(data->'activity_logs'), jsonb_array_length(data->'boissons')
+    from public.backups) x);
+end $$;
+
+create or replace function public.snapshot_get(p_token uuid, p_ref text) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare v jsonb;
+begin
+  perform public.snapshot_guard(p_token);
+  if p_ref like 's:%' then select data into v from public.snapshots where id = substr(p_ref, 3)::bigint;
+  else select data into v from public.backups where day = substr(p_ref, 3)::date; end if;
+  if v is null then raise exception 'NOT_FOUND'; end if;
+  return v;
+end $$;
+
+create or replace function public.snapshot_now(p_token uuid) returns void
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  perform public.snapshot_guard(p_token);
+  perform public.take_snapshot('alamen');
+end $$;
+
+-- p_data is used only when restoring from a file
+create or replace function public.snapshot_restore(p_token uuid, p_pass text, p_ref text, p_data jsonb default null) returns void
+language plpgsql security definer set search_path to 'public', 'extensions' as $$
+declare v_me text := public.snapshot_guard(p_token); d jsonb; t text; s text; m bigint;
+begin
+  if not exists (select 1 from public.employees e where e.name = v_me and e.pass_hash = extensions.crypt(p_pass, e.pass_hash)) then
+    raise exception 'PASS'; end if;
+  d := coalesce(p_data, public.snapshot_get(p_token, p_ref));
+  foreach t in array array['boissons','services','activity_logs','treasury_moves'] loop
+    if jsonb_typeof(d->t) is distinct from 'array' then raise exception 'BAD_FILE'; end if;
+  end loop;
+  lock table public.boissons, public.services, public.activity_logs, public.treasury_moves in exclusive mode;
+  perform public.take_snapshot('anvan remèt');
+  perform set_config('app.restoring', '1', true);
+  foreach t in array array['boissons','services','activity_logs','treasury_moves'] loop
+    execute format('delete from public.%I where true', t);
+    execute format('insert into public.%I overriding system value select * from jsonb_populate_recordset(null::public.%I, $1)', t, t) using d->t;
+  end loop;
+  delete from public.history_archive a where exists (select 1 from public.activity_logs l where l.id = a.id);
+  foreach t in array array['activity_logs','treasury_moves'] loop
+    s := coalesce(pg_get_serial_sequence('public.' || t, 'id'), to_regclass('public.' || t || '_id_seq')::text);
+    if s is not null then
+      execute format('select coalesce(max(id), 0) from public.%I', t) into m;
+      perform setval(s, greatest(nextval(s), m + 1), false);
+    end if;
+  end loop;
+end $$;
+
+revoke all on function public.take_snapshot(text), public.snapshot_guard(uuid), public.snapshot_list(uuid),
+  public.snapshot_get(uuid, text), public.snapshot_now(uuid), public.snapshot_restore(uuid, text, text, jsonb) from public, anon, authenticated;
+grant execute on function public.snapshot_list(uuid), public.snapshot_get(uuid, text), public.snapshot_now(uuid),
+  public.snapshot_restore(uuid, text, text, jsonb) to anon, authenticated;
+select cron.schedule('hourly-snapshot', '0 * * * *', $$select public.take_snapshot('oto')$$);
+select public.take_snapshot('premye');
+commit;
+
 -- Copy this code: the app asks for it to create the owner account
 select setup_code as "KOD ENSTALASYON" from public.settings;

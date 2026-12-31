@@ -396,6 +396,7 @@
     *:not(.spinner), *::before, *::after { border-radius: 0 !important; }
   </style>
 <style id="ui-zoom">html{zoom:.86}</style>
+<style id="ui-snap">#snapBox label{display:block;margin:10px 0}#snapBox input{display:block;width:100%;margin-top:4px}#snapBox>button{width:100%;padding:9px}#snapList li{display:flex;gap:6px;align-items:center}#snapList span{flex:1}#snapList button{padding:6px 8px}</style>
 </head>
 <body>
 
@@ -758,6 +759,14 @@
 
       <!-- Tab: History -->
       <div class="tab-panel" id="tab-history">
+        <details class="section" id="snapBox" style="display:none">
+          <summary>Kopi sekou</summary>
+          <p class="sell-note">Yon kopi fèt chak èdtan lè gen chanjman. Telechaje youn pafwa pou w gen li sou telefòn nan.</p>
+          <button type="button" class="btn-reset" id="snapNow">Fè yon kopi kounye a</button>
+          <label>Modpas mèt la (pou remèt)<input type="password" id="snapPass" autocomplete="off"></label>
+          <label>Remèt soti nan yon fichye<input type="file" id="snapFile" accept=".json"></label>
+          <ul class="log-list" id="snapList"></ul>
+        </details>
         <section class="section" id="stockLogSection" style="display:none"><div class="section-header"><h2>Istorik stòk</h2></div><ul class="log-list" id="stockLog"></ul></section>
         <button class="sell-submit" data-load="recap" onclick="sendRecap()">Voye rezime jounen an sou WhatsApp</button>
         <section class="section" id="purchaseSection" style="display:none">
@@ -2380,6 +2389,60 @@ panel.ontoggle = () => {
       if (!can("cancel") || l.category === "cancelled" || String(l.id).startsWith("q-")) return "";
       return `<button class="btn-reset" data-load="cancel:${l.id}" onclick="cancelSale('${l.id}')">Anile</button>`;
     }
+
+    async function snapCall(name, args = {}) {
+      const { data, error } = await supabase.rpc(name, { p_token: myToken(), ...args });
+      if (error) throw error;
+      return data;
+    }
+    const snapSay = err => alert(/PASS/.test(err.message) ? "Modpas la pa bon." : /BAD_FILE/.test(err.message) ? "Fichye sa a pa yon kopi valab." : "Sa pa mache: " + err.message);
+    async function loadSnaps() {
+      const box = document.getElementById("snapBox"), list = document.getElementById("snapList");
+      box.style.display = currentUser() === OWNER ? "" : "none";
+      if (currentUser() !== OWNER || !box.open) return;
+      try {
+        const rows = await snapCall("snapshot_list");
+        list.replaceChildren(...rows.map(r => {
+          const li = document.createElement("li"), text = document.createElement("span");
+          text.textContent = `${new Date(r.made_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })} · ${r.label} · ${r.sales} operasyon, ${r.items} atik`;
+          const get = document.createElement("button"), back = document.createElement("button");
+          get.type = back.type = "button"; get.className = back.className = "btn-reset";
+          get.textContent = "Telechaje"; back.textContent = "Remèt";
+          get.onclick = async () => {
+            try {
+              const link = document.createElement("a");
+              link.href = URL.createObjectURL(new Blob([JSON.stringify(await snapCall("snapshot_get", { p_ref: r.ref }))], { type: "application/json" }));
+              link.download = `kopi-${r.made_at.slice(0, 16).replace(/:/g, "h")}.json`;
+              link.click();
+            } catch (err) { snapSay(err); }
+          };
+          back.onclick = () => restoreSnap(r.ref, null, text.textContent);
+          li.append(text, get, back);
+          return li;
+        }));
+      } catch (err) { list.textContent = "Kopi yo pa disponib."; console.error(err); }
+    }
+    async function restoreSnap(ref, data, label) {
+      const pass = document.getElementById("snapPass").value;
+      if (queue.length) return alert("Tann vant yo fin voye anvan.");
+      if (!pass) return alert("Ekri modpas mèt la anvan.");
+      if (!confirm(`Remèt kopi sa a?\n${label}\n\nStòk, istorik ak kès ap tounen jan yo te ye. Sa ki fèt apre ap disparèt.`)) return;
+      try {
+        await snapCall("snapshot_restore", { p_pass: pass, p_ref: ref, p_data: data });
+        alert("Kopi a remèt.");
+        location.reload();
+      } catch (err) { snapSay(err); }
+    }
+    document.getElementById("snapBox").addEventListener("toggle", loadSnaps);
+    document.querySelector('[data-tab="history"]').addEventListener("click", () => setTimeout(loadSnaps));
+    document.getElementById("snapNow").onclick = async () => { try { await snapCall("snapshot_now"); loadSnaps(); } catch (err) { snapSay(err); } };
+    document.getElementById("snapFile").onchange = async e => {
+      const file = e.target.files[0];
+      e.target.value = "";
+      if (!file) return;
+      try { await restoreSnap("file", JSON.parse(await file.text()), file.name); }
+      catch { alert("Fichye sa a pa yon kopi valab."); }
+    };
 
     window.downloadBackup = async () => {
       if (pending.has("backup")) return;
