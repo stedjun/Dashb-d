@@ -602,8 +602,8 @@
           <span class="value" id="dailyTotal">0 HTG</span>
         </div>
         <div class="stat-card credits">
-          <span class="label">Kredi (kantite / total)</span>
-          <span class="value" id="creditStat">0 · 0 HTG</span>
+          <span class="label" id="creditLabel">Kredi (0)</span>
+          <span class="value" id="creditStat">0 HTG</span>
         </div>
         <div class="stat-card">
           <span class="label">Bwason</span>
@@ -940,27 +940,36 @@
         catch { prompt("Kopye sa a:", text); }
       };
     }
-    function row(label, value) {
-      add("b", label);
-      add("span", value);
-      copy(add("button", "Kopye " + label), value);
-    }
-    panel.ontoggle = () => {
+          function row(label, value, shown) {
+        add("b", label);
+        const line = add("div", "");
+        line.className = "cfg-row";
+        add("span", shown || value, line);
+        const btn = add("button", "Kopye", line);
+        btn.onclick = async () => {
+          try { await navigator.clipboard.writeText(value); btn.textContent = "Kopye ✓"; setTimeout(() => btn.textContent = "Kopye", 1500); }
+          catch { prompt("Kopye sa a:", value); }
+        };
+      }
+panel.ontoggle = () => {
       if (!panel.open) return body.replaceChildren();
       body.replaceChildren();
-      row("Project URL", cfg.url);
-      row("Publishable key", cfg.key);
-      row("Lyen pou lòt telefòn", `${location.origin}${location.pathname}#${new URLSearchParams({ u: cfg.url, k: cfg.key })}`);
+      row("Adrès pwojè a", cfg.url, "https://" + ref.slice(0, 4) + "••••.supabase.co");
+      row("Kle piblik", cfg.key, cfg.key.slice(0, 15) + "••••" + cfg.key.slice(-4));
+      row("Lyen pou lòt telefòn", `${location.origin}${location.pathname}#${new URLSearchParams({ u: cfg.url, k: cfg.key })}`, "Lyen kache");
       add("b", "Non mèt la");
       add("span", localStorage.getItem("bat_owner"));
-      add("b", "Modpas yo");
+      const h = add("details", ""); add("summary", "? Modpas yo", h);
       add("span", "Yo chifre: pèsonn pa ka wè yo. Pou chanje modpas yon anplwaye, ale nan Anplwaye. Si mèt la bliye modpas li, kopye kòmand sa a, chanje NOUVO-MODPAS, epi kouri l nan SQL Editor.");
       copy(add("button", "Kopye kòmand pou nouvo modpas mèt la"),
         "update public.employees set pass_hash = extensions.crypt('NOUVO-MODPAS', extensions.gen_salt('bf')) where is_admin;");
-      add("b", "Supabase");
+      h.append(h.nextElementSibling); h.append(h.nextElementSibling);
+        add("b", "Supabase");
       [["Louvri pwojè a", base], ["SQL Editor", base + "/sql/new"], ["Kle API yo", base + "/settings/api-keys"], ["Modpas baz done a", base + "/database/settings"]]
         .forEach(([text, href]) => { const link = add("a", text); link.href = href; link.target = "_blank"; link.rel = "noopener"; });
-    };
+            const grid = add("div", ""); grid.className = "cfg-grid";
+        body.querySelectorAll("a").forEach(l => { l.textContent += " ↗"; grid.append(l); });
+};
   })();
 
   // First-day checklist, for the owner only
@@ -1250,7 +1259,7 @@
       const box = document.createElement("details");
       box.style.width = "100%";
       const title = document.createElement("summary");
-      title.textContent = "Otorizasyon";
+      title.textContent = "Otorizasyon (vann, stòk, pri…)";
       box.append(title);
       PERMS.forEach(([perm, text]) => {
         const row = document.createElement("label");
@@ -1359,7 +1368,7 @@
         const li = document.createElement("li");
         const text = document.createElement("span");
         const amount = document.createElement("span");
-        text.textContent = `${dat(new Date(m.created_at))} · ${labels[m.kind] || m.kind}: ${m.note}${m.actor ? ` (${m.actor})` : ""}`;
+        text.className = "mv"; const main = document.createElement("b"), meta = document.createElement("small"), tag = document.createElement("em"); main.textContent = m.note || labels[m.kind] || m.kind; meta.textContent = [dat(new Date(m.created_at)), labels[m.kind] || m.kind, m.actor].filter(Boolean).join(" · "); tag.textContent = m.kind === "credit" ? "KREDI" : "KACH"; meta.prepend(tag); text.append(main, meta);
         amount.className = "log-amount" + (m.amount < 0 ? " credit" : "");
         amount.style.whiteSpace = "nowrap";
         amount.textContent = `${m.amount > 0 ? "+" : ""}${formatHTG(m.amount)}`;
@@ -1677,7 +1686,7 @@
       const checked = document.getElementById("isCredit").checked;
       document.getElementById("creditClient").classList.toggle("show", checked);
       document.getElementById("sellPreview").classList.toggle("is-credit", checked);
-      document.getElementById("sellBtn").textContent = checked ? "Mete sou kredi" : "Anrejistre";
+      document.getElementById("sellBtn").textContent = checked ? "Anrejistre kredi" : "Anrejistre";
     };
 
     function setSync(text, isErr = false) {
@@ -2209,7 +2218,7 @@
       const client = document.getElementById("confirmClient");
       client.classList.toggle("show", credit);
       client.required = credit;
-      document.getElementById("confirmBtn").textContent = credit ? "Mete sou kredi" : "Konfime";
+      document.getElementById("confirmBtn").textContent = credit ? "Anrejistre kredi" : "Konfime";
     };
 
     window.closeConfirm = () => {
@@ -2443,6 +2452,14 @@
       trashRows("sale", data.sale, data.sale_total);
     }
 
+    window.trashBadge = async () => {
+      if (currentUser() !== OWNER) return;
+      const { data, error } = await supabase.rpc("trash_list", { p_token: myToken() });
+      if (error) return console.error(error);
+      const n = Number(data.cash_total) + Number(data.sale_total);
+      document.getElementById("trashBtn").textContent = n ? `Korbèy (${n})` : "Korbèy";
+    };
+
     window.openTrash = async () => {
       if (currentUser() !== OWNER) return;
       const errEl = document.getElementById("trashErr");
@@ -2459,7 +2476,7 @@
       }
     };
 
-    window.closeTrash = () => document.getElementById("trashModal").classList.remove("show");
+    window.closeTrash = () => window.trashBadge() && document.getElementById("trashModal").classList.remove("show");
 
     window.trashDo = async (action, kind, id = null) => {
       if (trashBusy || currentUser() !== OWNER) return;
@@ -2618,7 +2635,7 @@
       const menu = document.getElementById("sellPickerMenu");
       fillItemList();
       const allOpts = [
-        ...boissons.map(b => ({ val: `boisson:${b.id}`, name: b.name, meta: `${b.price} HTG · ${b.stock}`, disabled: b.stock <= 0, group: b.cat || "Lòt" })),
+        ...boissons.map(b => ({ val: `boisson:${b.id}`, name: b.name, meta: `${b.price} HTG · ${b.stock} nan stòk`, disabled: b.stock <= 0, group: b.cat || "Lòt" })),
         ...services.map(s => ({ val: `service:${s.id}`, name: s.name, meta: `${s.price} HTG`, disabled: false, group: s.cat || "Lòt" }))
       ];
       const kindOpts = allOpts.filter(o => o.val.startsWith(saleKind + ":"));
@@ -2640,15 +2657,15 @@
       updateSalePreview();
 
       document.getElementById("boissonsGrid").innerHTML = byCat(boissons, item => `
-        <button class="item-btn" ${item.stock <= 0 ? "disabled" : ""} data-load="drink:${item.id}" onclick="sellDrink('${item.id}')">
-          <div class="item-row-top"><span class="name">${item.name}</span><span class="price">${item.price}</span></div>
+        <button class="item-btn ${item.stock <= item.low_at ? "low" : ""}" ${item.stock <= 0 ? "disabled" : ""} data-load="drink:${item.id}" onclick="sellDrink('${item.id}')">
+          <div class="item-row-top"><span class="name">${item.name}</span><span class="price">${item.price} HTG</span></div>
           <span class="meta">Stòk: ${item.stock}</span>
         </button>
       `);
 
       document.getElementById("servicesGrid").innerHTML = byCat(services, svc => `
         <button class="item-btn" data-load="svc:${svc.id}" onclick="logService('${svc.id}')">
-          <div class="item-row-top"><span class="name">${svc.name}</span><span class="price">${svc.price}</span></div>
+          <div class="item-row-top"><span class="name">${svc.name}</span><span class="price">${svc.price} HTG</span></div>
           <span class="meta">Jodi a: ${svc.count_today}</span>
         </button>
       `);
@@ -2659,7 +2676,7 @@
         boissons.map(item => {
           const st = getStatus(item);
           return `<tr>
-            <td>${item.name}</td><td>${item.cat || "Lòt"}</td>
+            <td>${item.name}<small>${item.cat || "Lòt"}</small></td><td>${item.cat || "Lòt"}</td>
             <td data-load="price:${item.id}"><input ${priceLock()} class="price-input" type="number" min="0" value="${item.price}" onchange="updatePrice('${item.id}', 'boissons', this.value)" /></td>
             <td><span class="badge ${st.cls}">${st.label}</span></td>
             <td data-load="stock:${item.id}"><div class="qty-controls">
@@ -2670,7 +2687,7 @@
           </tr>`;
         }).join("") +
         services.map(svc => `<tr>
-          <td>${svc.name}</td><td>${svc.cat || "Lòt"}</td>
+          <td>${svc.name}<small>${svc.cat || "Lòt"}</small></td><td>${svc.cat || "Lòt"}</td>
           <td data-load="price:${svc.id}"><input ${priceLock()} class="price-input" type="number" min="0" value="${svc.price}" onchange="updatePrice('${svc.id}', 'services', this.value)" /></td>
           <td><span class="badge ok">Bon</span></td>
           <td>${svc.count_today}</td>
@@ -2679,7 +2696,8 @@
       const credits = allLogs.filter(l => l.category === "credit");
       const creditTotal = credits.reduce((s, l) => s + Number(l.amount_htg || 0), 0);
       document.getElementById("creditBadge").textContent = credits.length;
-      document.getElementById("creditStat").textContent = `${credits.length} · ${creditTotal.toLocaleString()} HTG`;
+      document.getElementById("creditStat").textContent = formatHTG(creditTotal);
+      document.getElementById("creditLabel").textContent = `Kredi (${credits.length})`;
       document.getElementById("creditSummary").textContent = `${credits.length} kredi · ${formatHTG(creditTotal)}`;
 
       const creditList = document.getElementById("creditList");
@@ -2832,5 +2850,160 @@
       if (item && item.cat) field("itemCat").value = item.cat;
     };
   </script>
+<style id="ui14">
+.header-meta{flex:1;display:flex;align-items:center;gap:10px}.header-meta .btn-logout{margin-left:auto}
+.tabs.more{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.cfg-row{display:flex;gap:8px;align-items:center}.cfg-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sell-preview{border:0!important;background:none!important;font-size:1.4rem;padding-left:0}
+.sell-form .credit-row,.sell-form .sell-submit{grid-column:1/-1}
+.step{display:flex;gap:4px}.step input{flex:1;min-width:0;text-align:center}.step button,.mini{min-width:42px;padding:8px 10px;background:var(--surface-2);color:var(--text);border:1px solid var(--muted)}
+.item-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.item-btn.low{border-color:var(--warn)}.item-btn.low .meta{color:var(--warn)}
+#tab-stock form{display:grid!important;grid-template-columns:1fr 1fr}#tab-stock form>*{grid-column:1/-1;min-width:0}#tab-stock form>.field{grid-column:auto}
+#tab-stock th:nth-child(2),#tab-stock td:nth-child(2){display:none}#tab-stock td small{display:block;color:var(--muted)}#tab-stock td,#tab-stock th{padding-left:4px;padding-right:4px}#tab-stock td .price-input{width:64px}
+#historyBody td:not(:first-child),#tab-history th:not(:first-child){text-align:right}
+.pair{display:flex;gap:8px;margin:8px 0}.pair>*{flex:1}
+.danger{margin:14px 0;border:1px solid var(--err);padding:10px}.danger summary{color:var(--err)}.danger button{width:100%;margin-top:8px;padding:9px;color:var(--err);border-color:var(--err)}
+.danger:not(:has(button:not([style*="display: none"]))){display:none}
+#staffList [data-load^="del:"]{color:var(--err);border-color:var(--err)}
+#cashBalance{display:block!important}#tab-cash:not(.adj) #cashEdit{display:none!important}
+</style>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; e.textContent = text || ""; if (tag === "button") e.type = "button"; return e; };
+  const watch = (node, fn, opt = { childList: true }) => { new MutationObserver(fn).observe(node, opt); fn(); };
+
+  const tabs = document.querySelector(".tabs");
+  const fade = () => tabs.classList.toggle("more", tabs.scrollWidth - tabs.scrollLeft - tabs.clientWidth > 4);
+  tabs.addEventListener("scroll", fade); addEventListener("resize", fade); setInterval(fade, 1000);
+  tabs.addEventListener("click", () => scrollTo(0, 0));
+
+  const qty = $("sellQty"), step = el("div", "step");
+  qty.before(step);
+  const bump = (d) => { qty.value = Math.max(1, (parseInt(qty.value, 10) || 1) + d); qty.dispatchEvent(new Event("input")); };
+  const minus = el("button", "", "−"), plus = el("button", "", "+");
+  minus.onclick = () => bump(-1); plus.onclick = () => bump(1);
+  step.append(minus, qty, plus);
+  $("sellBtn").before(document.querySelector(".credit-row"));
+
+  const danger = (after, nodes) => { const d = el("details", "danger"); d.append(el("summary", "", "Zòn danje"), ...nodes); after.append(d); };
+  danger($("itemSection"), [$("itemDelete"), $("kindList")]);
+  danger($("tab-cash"), [$("wipeCashBtn")]);
+  const pair = el("div", "pair"); $("backupBtn").before(pair); pair.append($("backupBtn"), $("trashBtn"));
+  danger($("tab-history"), [$("resetBtn"), $("wipeBtn")]);
+
+  const save = document.querySelector('[data-load="item"]'), cancel = el("button", "mini", "Anile modifikasyon");
+  cancel.onclick = () => resetItemForm(); save.after(cancel);
+  watch($("itemDelete"), () => {
+    const editing = $("itemDelete").style.display !== "none";
+    save.textContent = editing ? "Sove modifikasyon" : "Anrejistre"; cancel.hidden = !editing;
+  }, { attributes: true, attributeFilter: ["style"] });
+
+  const body = $("inventoryBody"), search = el("input", "price-input"), low = el("button", "mini", "Ti stòk");
+  search.placeholder = "Chèche atik"; search.style.width = "100%";
+  const bar = el("div", "pair"); bar.append(search, low); low.style.flex = "0";
+  body.closest(".table-wrap").before(bar);
+  const filter = () => body.querySelectorAll("tr").forEach(r => {
+    const badge = r.querySelector(".badge");
+    r.hidden = !r.cells[0].textContent.toLowerCase().includes(search.value.toLowerCase()) || (low.ariaPressed === "true" && (!badge || badge.classList.contains("ok")));
+  });
+  search.oninput = filter;
+  low.onclick = () => { low.ariaPressed = low.ariaPressed !== "true"; low.textContent = low.ariaPressed === "true" ? "Ti stòk ✓" : "Ti stòk"; filter(); };
+  watch(body, filter);
+
+  ["staffPass", "adminPass"].forEach(id => {
+    const i = $(id), b = el("button", "mini", "Montre");
+    b.onclick = () => { i.type = i.type === "password" ? "text" : "password"; b.textContent = i.type === "text" ? "Kache" : "Montre"; };
+    i.after(b);
+  });
+  document.querySelector('label[for="adminPass"]').textContent = "Modpas pa w (admin) pou konfime";
+  $("staffPass").placeholder = "Omwen 6 karaktè";
+  const banner = el("div", "sell-note"), staffBtn = document.querySelector('[data-load="staff"]');
+  $("staffName").closest("form").prepend(banner);
+  const mode = () => {
+    const name = $("staffName").value.trim(), old = [...$("staffList").children].some(li => li.firstElementChild?.textContent === name);
+    banner.textContent = old ? "Ap modifye: " + name : ""; staffBtn.textContent = old ? "Sove modpas" : "Anrejistre";
+  };
+  $("staffName").addEventListener("input", mode); $("staffList").addEventListener("click", mode);
+  $("staffName").closest("form").addEventListener("reset", () => setTimeout(mode));
+
+  const kind = $("cashKind"), cashBtn = document.querySelector('[data-load="cash"]'), chips = el("div", "pair");
+  const names = { salary: "Peye anplwaye a", purchase: "Anrejistre acha a", adjust: "Korije kès la" };
+  const label = () => cashBtn.textContent = names[kind.value];
+  kind.addEventListener("change", label); $("cashBtn").addEventListener("click", label); label();
+  ["Avans", "Founiti", "Transpò"].forEach(t => { const c = el("button", "mini", t); c.onclick = () => $("cashText").value = t; chips.append(c); });
+  $("cashText").after(chips);
+  const edit = $("cashEdit"), adj = el("button", "mini", "Ajiste");
+  edit.after(adj);
+  adj.onclick = () => adj.textContent = $("tab-cash").classList.toggle("adj") ? "Fèmen" : "Ajiste";
+  watch(edit, () => adj.hidden = edit.style.display === "none", { attributes: true, attributeFilter: ["style"] });
+  document.addEventListener("submit", e => {
+    if (!e.target.contains(kind) || kind.value === "adjust") return;
+    const have = parseFloat($("cashBalance").textContent.replace(/,(?=\d{1,2}\D*$)/, ".").replace(/[^\d.-]/g, ""));
+    const left = have - Number($("cashAmount").value);
+    if (left < 0 && !confirm("Atansyon: kès la ap vin negatif (" + left + " HTG). Kontinye?")) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+})();
+</script>
+<style id="ui14b">
+.mv{display:grid;gap:2px}.mv small{color:var(--muted)}.mv em{font-style:normal;border:1px solid var(--line);padding:0 4px;margin-right:6px;color:var(--text)}
+details[open]>summary,#historyBody tr.open td{color:var(--ok)}
+.tabs .tab-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px}
+#tab-history section:has(#activityLog>li:only-child[style]){display:none}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:6px 0}.chips .mini{white-space:nowrap}.chips [aria-pressed="true"]{border-color:var(--ok);color:var(--ok)}
+#qrBox{justify-self:center;background:#fff;padding:12px}
+</style>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const btn = (text) => { const b = document.createElement("button"); b.type = "button"; b.className = "mini"; b.textContent = text; return b; };
+
+  const rows = $("inventoryBody"), chips = document.createElement("div");
+  chips.className = "chips"; rows.closest(".table-wrap").before(chips);
+  let cat = "";
+  const apply = () => rows.querySelectorAll("tr").forEach(r => r.classList.toggle("off", !!cat && r.querySelector("small")?.textContent !== cat));
+  const build = () => {
+    const cats = [...new Set([...rows.querySelectorAll("small")].map(e => e.textContent))];
+    if (!cats.includes(cat)) cat = "";
+    chips.replaceChildren(...["", ...cats].map(c => {
+      const b = btn(c || "Tout"); b.ariaPressed = c === cat;
+      b.onclick = () => { cat = c; build(); };
+      return b;
+    }));
+    apply();
+  };
+  new MutationObserver(build).observe(rows, { childList: true }); build();
+  const style = document.createElement("style"); style.textContent = "#inventoryBody tr.off{display:none}"; document.head.append(style);
+
+  const days = $("historyBody");
+  new MutationObserver(() => days.querySelectorAll("tr").forEach(r => r.classList.toggle("open", r.textContent.trim().startsWith("▾")))).observe(days, { childList: true });
+
+  document.querySelector('[data-tab="history"]').addEventListener("click", () => window.trashBadge?.());
+
+  const panel = $("settingsBody");
+  new MutationObserver(() => {
+    if (!panel.children.length || $("qrBtn")) return;
+    const show = btn("Montre QR"), box = document.createElement("div");
+    show.id = "qrBtn"; box.id = "qrBox"; box.hidden = true;
+    const draw = () => {
+      const c = JSON.parse(localStorage.getItem("bat_config"));
+      new QRCode(box, { text: location.origin + location.pathname + "#" + new URLSearchParams({ u: c.url, k: c.key }), width: 200, height: 200 });
+    };
+    show.onclick = () => {
+      box.hidden = !box.hidden;
+      show.textContent = box.hidden ? "Montre QR" : "Kache QR";
+      if (box.hidden || box.children.length) return;
+      if (window.QRCode) return draw();
+      const lib = document.createElement("script");
+      lib.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+      lib.onload = draw;
+      lib.onerror = () => { show.textContent = "QR bezwen entènèt"; box.hidden = true; lib.remove(); };
+      document.head.append(lib);
+    };
+    panel.querySelector(".cfg-grid").before(show, box);
+  }).observe(panel, { childList: true });
+})();
+</script>
 </body>
 </html>
