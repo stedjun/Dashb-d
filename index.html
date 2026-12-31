@@ -851,7 +851,7 @@
     const copy = (id, text) => `<button class="act" type="button" id="${id}">${text}</button>`;
     const field = (id, label, type) => `<label>${label}<input id="${id}" type="${type || "text"}" autocomplete="off" autocapitalize="off" required></label>`;
     async function copyText(button, text) {
-      try { await navigator.clipboard.writeText(text); button.textContent = "Kopye ✓"; }
+      try { await navigator.clipboard.writeText(text); button.textContent = "Kopye fèt"; }
       catch { $("setupErr").textContent = "Telefòn nan pa kite m kopye. Eseye ankò."; }
     }
     function bad(id, msg) {
@@ -955,7 +955,7 @@
     }
     function copy(button, text) {
       button.onclick = async () => {
-        try { await navigator.clipboard.writeText(text); button.textContent = "Kopye ✓"; }
+        try { await navigator.clipboard.writeText(text); button.textContent = "Kopye fèt"; }
         catch { prompt("Kopye sa a:", text); }
       };
     }
@@ -966,7 +966,7 @@
         add("span", shown || value, line);
         const btn = add("button", "Kopye", line);
         btn.onclick = async () => {
-          try { await navigator.clipboard.writeText(value); btn.textContent = "Kopye ✓"; setTimeout(() => btn.textContent = "Kopye", 1500); }
+          try { await navigator.clipboard.writeText(value); btn.textContent = "Kopye fèt"; setTimeout(() => btn.textContent = "Kopye", 1500); }
           catch { prompt("Kopye sa a:", value); }
         };
       }
@@ -987,7 +987,7 @@ panel.ontoggle = () => {
       [["Louvri pwojè a", base], ["SQL Editor", base + "/sql/new"], ["Kle API yo", base + "/settings/api-keys"], ["Modpas baz done a", base + "/database/settings"]]
         .forEach(([text, href]) => { const link = add("a", text); link.href = href; link.target = "_blank"; link.rel = "noopener"; });
             const grid = add("div", ""); grid.className = "cfg-grid";
-        body.querySelectorAll("a").forEach(l => { l.textContent += " ↗"; grid.append(l); });
+        body.querySelectorAll("a").forEach(l => { grid.append(l); });
 };
   })();
 
@@ -1009,7 +1009,7 @@ panel.ontoggle = () => {
       !!localStorage.getItem("bat_shared"),
       !!document.querySelector("#activityLog .log-amount")
     ];
-    box.querySelectorAll("[data-task]").forEach((b, i) => b.textContent = (done[i] ? "✓ " : "○ ") + b.dataset.task);
+    box.querySelectorAll("[data-task]").forEach((b, i) => b.textContent = b.dataset.task + (done[i] ? " (fèt)" : ""));
   }, 1500);
   </script>
 
@@ -1710,7 +1710,7 @@ panel.ontoggle = () => {
 
     syncEl.onclick = () => { flush(); if (currentUser()) loadAll(); };
     function setSync(text, isErr = false) {
-      if (queue.length) { text = `${navigator.onLine ? "Ap senkronize" : "Oflayn"} — ${queue.length} an atant ↻`; isErr = false; }
+      if (queue.length) { text = `${navigator.onLine ? "Ap senkronize" : "Oflayn"}: ${queue.length} an atant`; isErr = false; }
       else if (!navigator.onLine) { text = "Oflayn"; isErr = true; }
       syncEl.textContent = text === "Ajou" ? "An liy" : text;
       syncEl.classList.toggle("err", isErr);
@@ -1783,7 +1783,7 @@ panel.ontoggle = () => {
           if (q.type === "boisson") item.stock -= q.qty;
           else item.count_today += q.qty;
         }
-        allLogs.push({ id: `q-${q.uid}`, created_at: q.at, entry_text: q.text + " ⏳", amount_htg: q.price * q.qty, category: q.credit ? "credit" : q.type });
+        allLogs.push({ id: `q-${q.uid}`, created_at: q.at, entry_text: q.text + " (ap tann)", amount_htg: q.price * q.qty, category: q.credit ? "credit" : q.type });
       });
       allLogs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
       const todayStart = new Date(startOfTodayISO()).getTime();
@@ -2259,7 +2259,7 @@ panel.ontoggle = () => {
       const qty = Number(document.getElementById("confirmQty").value);
       if (type === "boisson" && confirmItem() && confirmItem().stock - inCart(type, id) < qty) return alert("Pa gen ase nan stòk.");
       const item = confirmItem();
-      if (sell(type, id, qty, credit, client) && item) done(`✓ ${qty} × ${item.name}`);
+      if (sell(type, id, qty, credit, client) && item) done(`${qty} × ${item.name}`);
       closeConfirm();
     };
 
@@ -2689,7 +2689,7 @@ panel.ontoggle = () => {
       const kindOpts = allOpts.filter(o => o.val.startsWith(saleKind + ":"));
       let chosen = kindOpts.find(o => o.val === sellSelect.value && !o.disabled) || kindOpts.find(o => !o.disabled);
       sellSelect.value = chosen ? chosen.val : "";
-      document.getElementById("sellPickerLabel").textContent = chosen ? `${chosen.name} — ${chosen.meta}` : "Pa gen atik";
+      document.getElementById("sellPickerLabel").textContent = chosen ? `${chosen.name}, ${chosen.meta}` : "Pa gen atik";
 
       const renderGroup = (grp) => {
         const items = allOpts.filter(o => o.group === grp);
@@ -2965,7 +2965,7 @@ panel.ontoggle = () => {
     r.hidden = !r.cells[0].textContent.toLowerCase().includes(search.value.toLowerCase()) || (low.ariaPressed === "true" && (!badge || badge.classList.contains("ok")));
   });
   search.oninput = filter;
-  low.onclick = () => { low.ariaPressed = low.ariaPressed !== "true"; low.textContent = low.ariaPressed === "true" ? "Ti stòk ✓" : "Ti stòk"; filter(); };
+  low.onclick = () => { low.ariaPressed = low.ariaPressed !== "true"; low.textContent = low.ariaPressed === "true" ? "Ti stòk: wi" : "Ti stòk"; filter(); };
   watch(body, filter);
 
   ["staffPass", "adminPass"].forEach(id => {
@@ -3095,7 +3095,7 @@ header .btn-logout{grid-area:out;margin:0;min-height:40px;padding:0 14px}
 #setupCount:not(:empty)::after{content:"";display:block;height:3px;margin-top:8px;background:linear-gradient(90deg,#e8e4dc var(--p),#4a4640 var(--p));-webkit-mask-image:repeating-linear-gradient(90deg,#000 0 calc(25% - 4px),transparent 0 25%);mask-image:repeating-linear-gradient(90deg,#000 0 calc(25% - 4px),transparent 0 25%)}
 #setup .main{letter-spacing:.06em}
 #setup .main.wait{opacity:.45}
-#setup .note{border-left:3px solid #c9b07a;padding:8px 12px;background:#2a2723;color:#e8e4dc}
+#setup .note{padding:8px 12px;background:#2a2723;color:#e8e4dc}
 #setup .soft{color:#a8a299}
 #setup input{padding:12px 10px;background:#2b2825;border:1px solid #6b655d}
 #setup input[aria-invalid]{border-color:#e59a9a}
