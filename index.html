@@ -758,6 +758,7 @@
 
       <!-- Tab: History -->
       <div class="tab-panel" id="tab-history">
+        <section class="section" id="stockLogSection" style="display:none"><div class="section-header"><h2>Istorik stòk</h2></div><ul class="log-list" id="stockLog"></ul></section>
         <button class="sell-submit" data-load="recap" onclick="sendRecap()">Voye rezime jounen an sou WhatsApp</button>
         <section class="section" id="purchaseSection" style="display:none">
           <div class="section-header"><h2>Acha pou estidyo a</h2></div>
@@ -1678,7 +1679,7 @@ panel.ontoggle = () => {
     window.switchTab = (name) => {
       if (name === "vente") setTimeout(fitBottom);
       if (name === "cash" || name === "history") loadCash();
-      if (name === "history") loadHistory();
+      if (name === "history") { loadHistory(); loadStockLog(); }
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("active", p.id === `tab-${name}`));
     };
@@ -2275,6 +2276,23 @@ panel.ontoggle = () => {
       if (item) await saveStock(id, Math.max(0, item.stock + delta));
     };
 
+    window.addStock = async (id) => {
+      const item = boissons.find(b => String(b.id) === String(id));
+      if (!item || busy || !can("stock")) return;
+      const n = (prompt(`Konbyen ${item.name} w ap ajoute? (kounye a: ${item.stock})`) || "").trim();
+      if (/^\d+$/.test(n) && Number(n) > 0) await saveStock(item.id, item.stock + Number(n));
+    };
+
+    async function loadStockLog() {
+      const section = document.getElementById("stockLogSection"), list = document.getElementById("stockLog");
+      section.style.display = can("stock") ? "" : "none";
+      if (!can("stock")) return;
+      const line = text => { const li = document.createElement("li"); li.textContent = text; return li; };
+      const { data, error } = await supabase.rpc("stock_history", { p_token: myToken() });
+      if (error) return list.replaceChildren(line("Istorik stòk la pa disponib."));
+      list.replaceChildren(...(data.length ? data.map(m => line(`${new Date(m.created_at).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · ${m.name}: ${m.old_stock} → ${m.new_stock} (${m.new_stock > m.old_stock ? "+" : ""}${m.new_stock - m.old_stock}) · ${m.actor}`)) : [line("Pa gen chanjman stòk ankò.")]));
+    }
+
     window.setStock = async (input, id) => {
       if (!can("stock")) return;
       const item = boissons.find(b => b.id === id);
@@ -2695,7 +2713,7 @@ panel.ontoggle = () => {
             <td data-load="stock:${item.id}"><div class="qty-controls">
               <button ${stockLock()} class="qty-btn" onclick="adjustStock('${item.id}', -1)">−</button>
               <input ${stockLock()} class="price-input stock-input" type="number" inputmode="numeric" min="0" step="1" value="${item.stock}" aria-label="Kantite ${item.name}" onfocus="this.select()" onkeydown="if (event.key === 'Enter') this.blur()" onchange="setStock(this, '${item.id}')" onblur="stockBlur()" />
-              <button ${stockLock()} class="qty-btn" onclick="adjustStock('${item.id}', 1)">+</button>
+              <button ${stockLock()} class="qty-btn" onclick="adjustStock('${item.id}', 1)">+</button><button ${stockLock()} class="qty-btn" style="width:auto;padding:0 8px" onclick="addStock('${item.id}')">Ajoute</button>
             </div></td>
           </tr>`;
         }).join("") +

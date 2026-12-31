@@ -1282,5 +1282,39 @@ begin
 end $mig$;
 commit;
 
+begin;
+create table if not exists public.stock_log (
+  id bigint generated always as identity primary key,
+  name text not null, old_stock integer not null, new_stock integer not null,
+  actor text not null, created_at timestamptz not null default now());
+alter table public.stock_log enable row level security;
+revoke all on public.stock_log from anon, authenticated;
+
+create or replace function public.set_stock(p_token uuid, p_id text, p_stock integer) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+declare v_me text := public.who(p_token); v_old integer; v_row jsonb;
+begin
+  if not public.can(v_me, 'stock') then raise exception 'DENIED'; end if;
+  if p_stock is null or p_stock < 0 then raise exception 'NUMBER'; end if;
+  select stock into v_old from public.boissons where id::text = p_id for update;
+  update public.boissons b set stock = p_stock, updated_at = now() where b.id::text = p_id returning to_jsonb(b) into v_row;
+  if v_row is null then raise exception 'NOT_FOUND'; end if;
+  if v_old is distinct from p_stock then
+    insert into public.stock_log (name, old_stock, new_stock, actor) values (v_row->>'name', v_old, p_stock, v_me);
+  end if;
+  return v_row;
+end $$;
+
+create or replace function public.stock_history(p_token uuid) returns jsonb
+language plpgsql security definer set search_path to 'public' as $$
+begin
+  if not public.can(public.who(p_token), 'stock') then raise exception 'DENIED'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(l) order by l.id desc), '[]') from
+    (select * from public.stock_log order by id desc limit 50) l);
+end $$;
+revoke all on function public.stock_history(uuid) from public;
+grant execute on function public.stock_history(uuid) to anon, authenticated;
+commit;
+
 -- Copy this code: the app asks for it to create the owner account
 select setup_code as "KOD ENSTALASYON" from public.settings;
