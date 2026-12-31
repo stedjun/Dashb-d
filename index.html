@@ -2524,6 +2524,16 @@ panel.ontoggle = () => {
       }
     };
 
+    function showWhatsApp(url) {
+      const box = document.createElement("div"), card = document.createElement("div"), go = document.createElement("a"), no = document.createElement("button");
+      box.className = "install-modal show"; card.className = "install-card";
+      go.className = "install-primary"; go.href = url; go.target = "_blank"; go.rel = "noopener";
+      go.textContent = "Louvri WhatsApp"; go.style.cssText = "display:block;text-align:center;text-decoration:none";
+      no.type = "button"; no.className = "install-skip"; no.textContent = "Fèmen";
+      go.onclick = () => setTimeout(() => box.remove(), 300); no.onclick = () => box.remove();
+      card.append(go, no); box.append(card); document.body.append(box);
+    }
+
     window.sendRecap = async () => {
       if (pending.has("recap")) return;
       pending.add("recap");
@@ -2532,7 +2542,7 @@ panel.ontoggle = () => {
         const { data } = check(can("cash") && tokenOf(currentUser())
           ? await supabase.rpc("daily_recap_admin", cashArgs())
           : await supabase.rpc("my_recap", { p_token: myToken() }));
-        location.href = "https://wa.me/?text=" + encodeURIComponent(data);
+        showWhatsApp("https://wa.me/?text=" + encodeURIComponent(data));
       } catch (err) {
         console.error(err);
         alert("Nou pa ka prepare rezime a. Tcheke koneksyon an.");
